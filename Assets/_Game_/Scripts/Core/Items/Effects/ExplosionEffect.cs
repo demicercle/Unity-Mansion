@@ -36,6 +36,15 @@ public class ExplosionEffect : ItemEffect
 		}
 
 		Explode(explosionPosition, ctx.GetInstigatorCharacter());
+
+		// la grenade ne doit pas rester au sol après l'explosion
+		if (projectile)
+		{
+			if (projectile.TryGetComponent(out Projectile p))
+				p.DestroyNow();
+			else
+				Destroy(projectile);
+		}
 	}
 
 	public void Explode(Vector3 position, CharacterEntity instigator)
