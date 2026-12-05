@@ -27,7 +27,7 @@ public class PropComponent : MonoBehaviour
 	[Header("Trigger")]
 	[SerializeField] private bool onlyOnce;
 	[SerializeField] private bool disableTurnBased;
-	//[SerializeField] private bool rebuildNavigation;  // TODO component NavMeshRebuilder
+	[SerializeField] private bool rebuildNavigation; // prop qui modifie le navmesh à l'interaction (les portes le font de toute façon via IsDoor())
 	[Min(0f)][SerializeField] private float autoTriggerDelay;
 	[SerializeField] private string animatorTrigger;
 	[SerializeField] private float triggerDelay = 0.0f; // TODO use anim events
@@ -142,8 +142,8 @@ public class PropComponent : MonoBehaviour
 			SetDisabled(true);
 		}
 		
-	//	if(rebuildNavigation) 
-	//		GameTurnManager.Instance.SetNavigationDirty();
+		if (IsDoor() || rebuildNavigation)
+			NavmeshRebuilder.SetNavigationDirty(); // ouverture/casse : le passage redevient walkable au prochain rescan
 	}
 	
 	public CharacterAction GetInteractAction() => consumeAction;
@@ -166,8 +166,8 @@ public class PropComponent : MonoBehaviour
 		
 		animFinished = true;
 
-	//	if(rebuildNavigation) 
-	//		GameTurnManager.Instance.SetNavigationDirty();
+		if (IsDoor() || rebuildNavigation)
+			NavmeshRebuilder.SetNavigationDirty(); // ouverture/casse : le passage redevient walkable au prochain rescan
 	}
 	
 	private void SetDisabled(bool value)
@@ -203,8 +203,8 @@ public class PropComponent : MonoBehaviour
 
 	private IEnumerator Start()
 	{
-	//	if(rebuildNavigation) 
-	//		GameTurnManager.Instance.SetNavigationDirty();
+		if (IsDoor() || rebuildNavigation)
+			NavmeshRebuilder.SetNavigationDirty(); // ouverture/casse : le passage redevient walkable au prochain rescan
 
 		if (autoTriggerDelay > 0f)
 		{
