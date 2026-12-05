@@ -210,3 +210,11 @@ sur le déroulement des actions, seulement sur **qui peut agir et à quel coût*
 - Chemin fire-and-forget (Talk/UseItem*) passe aussi par des états (`RunUntracked`), sans tracking.
 - `CharacterRoutines` : 1282 → ~800 lignes (et ce n'est que le début).
 - Reste à migrer : Talk, GiveItem, DropItem, Reload, MoveToWaypoint (+ `WaitCharacterMovedToTarget`).
+
+## 9. Étape 2 terminée : toutes les commandes migrées en états
+
+- Nouveaux états : `MoveToTargetState`, `MoveToWaypointState` (MovementStates.cs),
+  `TalkState`, `GiveItemState`, `DropItemState`, `ReloadState` (MiscStates.cs).
+- **Les 15 commandes ont toutes un `CreateState`** → `LegacyRoutineState` n'est plus utilisé par aucune commande (conservé comme fallback).
+- `CharacterRoutines` : 1282 → ~540 lignes, et ce ne sont plus que des wrappers 1-ligne + helpers internes + la façade `Assign*`.
+- Prochaine étape (3) : `GameFlow` — extraire la machine de phases (RealTime ⇄ PlayerTurn/EnemyTurn) de `GameTurnManager`, remplacer les coroutines `RealTimeCoroutine`/`TurnBasedCoroutine`/`WaitRoutines` par des transitions + `await fsm.WaitUntilIdle()`.

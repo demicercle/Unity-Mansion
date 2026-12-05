@@ -94,6 +94,7 @@ public class MoveToWaypointCommand : CharacterCommand
 	public readonly System.Action onComplete;
 	public MoveToWaypointCommand(Waypoint waypoint, System.Action onComplete) { this.waypoint = waypoint; this.onComplete = onComplete; }
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitMoveCharacterToWaypoint(waypoint, onComplete);
+	public override CharacterFSMState CreateState(CharacterStateMachine fsm) => new MoveToWaypointState(waypoint, onComplete);
 }
 
 public class UseActionCommand : CharacterCommand
@@ -118,6 +119,7 @@ public class TalkCommand : CharacterCommand
 	public TalkCommand(CharacterEntity npc) { this.npc = npc; }
 	public override bool ReplaceCurrent => false;
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterTalk(npc);
+	public override CharacterFSMState CreateState(CharacterStateMachine fsm) => new TalkState(npc);
 }
 
 public class UseItemOnCommand : CharacterCommand
@@ -146,6 +148,7 @@ public class GiveItemCommand : CharacterCommand
 	public readonly CharacterEntity target;
 	public GiveItemCommand(ItemData item, CharacterEntity target) { this.item = item; this.target = target; }
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterGiveItem(item, target);
+	public override CharacterFSMState CreateState(CharacterStateMachine fsm) => new GiveItemState(item, target);
 }
 
 public class DropItemCommand : CharacterCommand
@@ -154,6 +157,7 @@ public class DropItemCommand : CharacterCommand
 	public readonly Vector3 position;
 	public DropItemCommand(ItemData item, Vector3 position) { this.item = item; this.position = position; }
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterDropItem(item, position);
+	public override CharacterFSMState CreateState(CharacterStateMachine fsm) => new DropItemState(item, position);
 }
 
 public class ReloadCommand : CharacterCommand
@@ -162,4 +166,5 @@ public class ReloadCommand : CharacterCommand
 	public readonly ItemData ammo;
 	public ReloadCommand(WeaponData weapon, ItemData ammo) { this.weapon = weapon; this.ammo = ammo; }
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterReloadWeapon(weapon, ammo);
+	public override CharacterFSMState CreateState(CharacterStateMachine fsm) => new ReloadState(weapon, ammo);
 }
