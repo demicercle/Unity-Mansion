@@ -47,13 +47,13 @@ public class CharacterRoutines : MonoBehaviour
 		LastTimeAssignedTarget = Time.time;
 		assignedTarget = target;
 		if(debugMode > 0) Debug.Log(this + " AssignAttack " + target + " useAction=" + useAction  + " losCheck=" + losCheck + " time=" + LastTimeAssignedTarget);
-		StartNewRoutine(WaitCharacterAttack(target, losCheck, !_selfCharacter.InParty()));
+		fsm.Assign(new MoveAndAttackCommand(target, losCheck, !_selfCharacter.InParty()));
 	}
 
 	public void AssignShootAt(Vector3 position, bool useAction = true)
 	{
 		if(debugMode > 0) Debug.Log(this + " AssignShootAt " + position);
-		StartNewRoutine(WaitCharacterShootAt(position, useAction));
+		fsm.Assign(new ShootAtCommand(position, useAction));
 	}
 	
 	public void AssignPerformAttack(IAttackable target, bool useAction = true)
@@ -61,7 +61,7 @@ public class CharacterRoutines : MonoBehaviour
 		LastTimeAssignedTarget = Time.time;
 		assignedTarget = target;
 		if(debugMode > 0) Debug.Log(this + " AssignAttackInstant " + target + " useAction=" + useAction);
-		StartNewRoutine(WaitCharacterPerformAttack(target, useAction));
+		fsm.Assign(new PerformAttackCommand(target, useAction));
 		//OnAssignAction?.Invoke();
 	}
 	
@@ -70,35 +70,35 @@ public class CharacterRoutines : MonoBehaviour
 		LastTimeAssignedTarget = Time.time;
 		assignedTarget = clickedProp;
 		if(debugMode > 0) Debug.Log(this + " AssignInteract " + clickedProp);
-		StartNewRoutine(WaitCharacterInteract(clickedProp));
+		fsm.Assign(new InteractCommand(clickedProp));
 	}
 	public void AssignInteractAtWaypoint(PropComponent clickedProp, Waypoint waypoint)
 	{
 		LastTimeAssignedTarget = Time.time;
 		assignedTarget = clickedProp;
 		if(debugMode > 0) Debug.Log(this + " AssignInteractAtWaypoint " + clickedProp + " " + waypoint);
-		StartNewRoutine(WaitCharacterInteractAtWaypoint(clickedProp, waypoint));
+		fsm.Assign(new InteractAtWaypointCommand(clickedProp, waypoint));
 	}
 	public void AssignMoveToDestination(Vector3 navPosition, float reachDistance, bool raycastForDestructible = false)
 	{
 		LastTimeAssignedTarget = Time.time;
 		assignedTarget = null;
 		if(debugMode > 0) Debug.Log(this + " AssignMoveToDestination " + navPosition);
-		StartNewRoutine(WaitCharacterMoved(navPosition, reachDistance, raycastForDestructible, false)); // assign move to destination
+		fsm.Assign(new MoveToDestinationCommand(navPosition, reachDistance, raycastForDestructible)); // assign move to destination
 	}
 	public void AssignMoveToWaypoint(Waypoint waypoint, System.Action onComplete = null)
 	{
 		LastTimeAssignedTarget = Time.time;
 		assignedTarget = waypoint;
 		if(debugMode > 0) Debug.Log(this + " AssignMoveToWaypoint " + waypoint );
-		StartNewRoutine(WaitMoveCharacterToWaypoint(waypoint, onComplete));
+		fsm.Assign(new MoveToWaypointCommand(waypoint, onComplete));
 	}
 	public void AssignUseAction(CharacterAction waitAction)
 	{
 		LastTimeAssignedTarget = Time.time;
 		assignedTarget = null;
 		if(debugMode > 0) Debug.Log(this + " AssignWaitAction " + waitAction);
-		StartNewRoutine(WaitAction(waitAction));
+		fsm.Assign(new UseActionCommand(waitAction));
 	}
 	public void AssignLookPosition(Vector3 lookPosition)
 	{
@@ -106,21 +106,21 @@ public class CharacterRoutines : MonoBehaviour
 		assignedTarget = null;
 		if(debugMode > 0) Debug.Log(this + " AssignLookPosition ");
 		if (debugMode > 0) DebugDrawer.Line(_selfCharacter.GetEyesPosition(), lookPosition, Color.magenta, 1.0f);//TODO defaultDrawDuration
-		StartNewRoutine(WaitCharacterLookPosition(lookPosition));
+		fsm.Assign(new LookCommand(lookPosition));
 	}
 	public void AssignTalk(CharacterEntity npc) // TODO all " Assign " methods should return the coroutine
 	{
 		LastTimeAssignedTarget = Time.time;
 		assignedTarget = npc;
 		if(debugMode > 0) Debug.Log(this + " AssignTalk " + npc);
-		StartCoroutine(WaitCharacterTalk(npc));
+		fsm.Assign(new TalkCommand(npc));
 	}
 	public void AssignUseItemOn(ItemData itemToUse, object objectTo)
 	{
 		LastTimeAssignedTarget = Time.time;
 		assignedTarget = objectTo;
 		if(debugMode > 0) Debug.Log(this + " AssignUseItem " + itemToUse + " on " + objectTo);
-		StartCoroutine(WaitCharacterUseItemOn(itemToUse, objectTo));
+		fsm.Assign(new UseItemOnCommand(itemToUse, objectTo));
 	}
 
 	public void AssignUseItemAt(ItemData itemToUse, Vector3 position)
@@ -128,7 +128,7 @@ public class CharacterRoutines : MonoBehaviour
 		LastTimeAssignedTarget = Time.time;
 		assignedTarget = null;
 		if(debugMode > 0) Debug.Log(this + " AssignUseItem " + itemToUse + " at " + position);
-		StartCoroutine(WaitCharacterUseItemAt(itemToUse, position));
+		fsm.Assign(new UseItemAtCommand(itemToUse, position));
 	}
 
 
@@ -137,7 +137,7 @@ public class CharacterRoutines : MonoBehaviour
 		LastTimeAssignedTarget = Time.time;
 		assignedTarget = partyChar;
 		if(debugMode > 0) Debug.Log(this + " AssignGiveItem " + draggedItem + " " + partyChar);
-		StartNewRoutine(WaitCharacterGiveItem(draggedItem, partyChar));
+		fsm.Assign(new GiveItemCommand(draggedItem, partyChar));
 	}
 	
 	public void AssignDropItem(ItemData draggedItem,  Vector3 worldPosition)
@@ -145,7 +145,7 @@ public class CharacterRoutines : MonoBehaviour
 		LastTimeAssignedTarget = Time.time;
 		assignedTarget = null;
 		if(debugMode > 0) Debug.Log(this + " AssignDropItem " + draggedItem + " " + worldPosition);
-		StartNewRoutine(WaitCharacterDropItem(draggedItem, worldPosition));
+		fsm.Assign(new DropItemCommand(draggedItem, worldPosition));
 	}
 	
 	// leader assign
@@ -213,29 +213,24 @@ public class CharacterRoutines : MonoBehaviour
 	
 	public void StopAllRoutines()
 	{
-		if (activeInstances.Contains(this))
-		{
-			StopAllCoroutines();
-			activeInstances.Remove(this);
-			Stopped();
-		}
+		if (fsm) fsm.StopAll();
 	}
 	
 #region PRIVATE
 
-	private void StartNewRoutine(IEnumerator routine)
-	{
-		StopAllRoutines();
-		StartCoroutine(_WaitComplete(routine));
-		onStarted?.Invoke();
-	}
+	internal void NotifyStarted() => onStarted?.Invoke();
+	internal void NotifyStopped() => onStopped?.Invoke();
+	internal void SetDebugString(string newDebugString) => debugString = newDebugString;
 
 	private CharacterEntity _selfCharacter;
+	private CharacterStateMachine fsm;
 
 	private void OnEnable()
 	{
 		_selfCharacter = GetComponent<CharacterEntity>();
 		if(!_selfCharacter) Debug.LogError(this + " absolutely needs a character!");
+		fsm = GetComponent<CharacterStateMachine>();
+		if(!fsm) fsm = gameObject.AddComponent<CharacterStateMachine>();
 	}
 
 	private void OnDisable()
@@ -243,26 +238,7 @@ public class CharacterRoutines : MonoBehaviour
 		StopAllRoutines();
 	}
 	
-	//public Coroutine WaitComplete() => StartCoroutine(_WaitComplete());
-	private IEnumerator _WaitComplete(IEnumerator routine)
-	{
-		if(activeInstances.Contains(this)) Debug.LogError(this + " _WaitComplete activeInstances.Contains(this)");
-		activeInstances.Add(this);
-		
-		//while (activeInstances[0] != this) // wait other routines
-		//	yield return null; 
-		
-		if(debugMode > 0) Debug.Log(this + " routine started " + activeInstances.Count);
-		yield return StartCoroutine(routine);
-		activeInstances.Remove(this);
-		if(debugMode > 0) Debug.Log(this + " routine ends " + activeInstances.Count);
-		debugString = "";
-		Stopped();
-	}
-	
-	private void Stopped() => onStopped?.Invoke();
-	
-	private IEnumerator WaitCharacterInteract(PropComponent clickedProp)
+	internal IEnumerator WaitCharacterInteract(PropComponent clickedProp)
 	{
 		debugString = "WaitCharacterInteract";
 		if(debugMode > 0) Debug.Log(_selfCharacter + " WaitCharacterInteract " + clickedProp);
@@ -283,7 +259,7 @@ public class CharacterRoutines : MonoBehaviour
 		}
 	}
 
-	private IEnumerator WaitCharacterInteractAtWaypoint(PropComponent clickedProp, Waypoint foundWaypoint)
+	internal IEnumerator WaitCharacterInteractAtWaypoint(PropComponent clickedProp, Waypoint foundWaypoint)
 	{
 		var destination = foundWaypoint.GetPosition();
 		var direction = foundWaypoint.GetDirection();
@@ -378,7 +354,7 @@ public class CharacterRoutines : MonoBehaviour
 		}
 	}
 	
-	private IEnumerator WaitCharacterAttack(IAttackable target, bool losCheck, bool raycastForDestructible)
+	internal IEnumerator WaitCharacterAttack(IAttackable target, bool losCheck, bool raycastForDestructible)
 	{
 		var reachDistance = _selfCharacter.GetAttackReachDistance(target);
 		
@@ -441,7 +417,7 @@ public class CharacterRoutines : MonoBehaviour
 		return true;
 	}
 
-	private IEnumerator WaitCharacterShootAt(Vector3 worldPosition, bool useAction)
+	internal IEnumerator WaitCharacterShootAt(Vector3 worldPosition, bool useAction)
 	{
 		debugString = "WaitCharacterShootAt";
 		if(debugMode > 0) Debug.Log(this + " WaitCharacterShootAt " + worldPosition );
@@ -477,7 +453,7 @@ public class CharacterRoutines : MonoBehaviour
 		yield return StartCoroutine(ProcessLastShootResults(-1));
 	}
 
-	private IEnumerator WaitCharacterPerformAttack(IAttackable target, bool useAction)
+	internal IEnumerator WaitCharacterPerformAttack(IAttackable target, bool useAction)
 	{
 		debugString = "WaitCharacterPerformAttack";
 		if(debugMode > 0) Debug.Log(this + " WaitCharacterPerformAttack " + target + " useAction=" + useAction );
@@ -644,7 +620,7 @@ public class CharacterRoutines : MonoBehaviour
 		}
 	}
 
-	private IEnumerator WaitCharacterLookPosition(Vector3 pos) => WaitCharacterLookDirection(pos - _selfCharacter.GetPosition());
+	internal IEnumerator WaitCharacterLookPosition(Vector3 pos) => WaitCharacterLookDirection(pos - _selfCharacter.GetPosition());
 	
 	private IEnumerator WaitCharacterLookDirection(Vector3 dir)
 	{
@@ -658,7 +634,7 @@ public class CharacterRoutines : MonoBehaviour
 		}
 	}
 	
-	private IEnumerator WaitMoveCharacterToWaypoint(Waypoint waypoint, System.Action onComplete = null)
+	internal IEnumerator WaitMoveCharacterToWaypoint(Waypoint waypoint, System.Action onComplete = null)
 	{
 		debugString = "WaitMoveCharacterToWaypoint";
 		if(debugMode > 0) Debug.Log(this + " WaitMoveCharacterToWaypoint " + waypoint);
@@ -703,7 +679,7 @@ public class CharacterRoutines : MonoBehaviour
 		}
 	}
 
-	private IEnumerator WaitCharacterMoved(Vector3 dest, float reachDistance, bool raycastForDestructible, bool losCheck, IAttackable target = null)
+	internal IEnumerator WaitCharacterMoved(Vector3 dest, float reachDistance, bool raycastForDestructible, bool losCheck, IAttackable target = null)
 	{
 		reachDistance = Mathf.Max(reachDistance, _selfCharacter.GetAgent().GetMinReachDistance());
 
@@ -923,7 +899,7 @@ public class CharacterRoutines : MonoBehaviour
 		agent.StopMovement();
 	}
 	
-	private IEnumerator WaitAction(CharacterAction action)
+	internal IEnumerator WaitAction(CharacterAction action)
 	{
 		debugString = "WaitAction " + action;
 		if(debugMode > 0) Debug.Log(">> WaitAction: " + this + " " + action);
@@ -932,7 +908,7 @@ public class CharacterRoutines : MonoBehaviour
 		yield return new WaitForSeconds(DefaultWaitSeconds*0.75f);
 	}
 
-	private IEnumerator WaitCharacterTalk(CharacterEntity npc)
+	internal IEnumerator WaitCharacterTalk(CharacterEntity npc)
 	{
 		debugString = "WaitCharacterTalk " + npc;
 		if(debugMode > 0) Debug.Log(">> WaitCharacterTalk: " + this + " " + npc);
@@ -962,7 +938,7 @@ public class CharacterRoutines : MonoBehaviour
 		_selfCharacter.UseAction(CharacterAction.Talk, true, npc);
 	}
 
-	private IEnumerator WaitCharacterUseItemOn( ItemData itemToUse, object objectTo)
+	internal IEnumerator WaitCharacterUseItemOn( ItemData itemToUse, object objectTo)
 	{
 		if (!_selfCharacter.HasActions())
 		{
@@ -1031,7 +1007,7 @@ public class CharacterRoutines : MonoBehaviour
 		}
 	}
 
-	private IEnumerator WaitCharacterUseItemAt(ItemData itemToUse, Vector3 position)
+	internal IEnumerator WaitCharacterUseItemAt(ItemData itemToUse, Vector3 position)
 	{
 		if(debugMode > 0) Debug.Log(this + " WaitCharacterUseItemAt " + itemToUse);
 		debugString = "WaitCharacterUseItemAt " + itemToUse;
@@ -1103,7 +1079,7 @@ public class CharacterRoutines : MonoBehaviour
 		_selfCharacter.SetItemToUse(null);
 	}
 
-	private IEnumerator WaitCharacterGiveItem(ItemData draggedItem, CharacterEntity partyChar)
+	internal IEnumerator WaitCharacterGiveItem(ItemData draggedItem, CharacterEntity partyChar)
 	{
 		debugString = "WaitCharacterGiveItem";
 		if(debugMode > 0) Debug.Log(this + " WaitCharacterGiveItem " + draggedItem + " to " + partyChar);
@@ -1151,7 +1127,7 @@ public class CharacterRoutines : MonoBehaviour
 		}
 	}
 	
-	private IEnumerator WaitCharacterDropItem(ItemData draggedItem, Vector3 worldPosition)
+	internal IEnumerator WaitCharacterDropItem(ItemData draggedItem, Vector3 worldPosition)
 	{
 		debugString = "WaitCharacterDropItem";
 		if(debugMode > 0) Debug.Log(this + " WaitCharacterDropItem " + draggedItem + " to " + worldPosition);
@@ -1207,10 +1183,10 @@ public class CharacterRoutines : MonoBehaviour
 	public void AssignReloadWeapon(WeaponData weapon, ItemData ammoItem)
 	{
 		if(debugMode > 0) Debug.Log(this + " AssignReloadWeapon " + weapon + " ammo=" + ammoItem);
-		StartNewRoutine(WaitCharacterReloadWeapon(weapon, ammoItem));
+		fsm.Assign(new ReloadCommand(weapon, ammoItem));
 	}
 
-	private IEnumerator WaitCharacterReloadWeapon(WeaponData weapon, ItemData ammoItem)
+	internal IEnumerator WaitCharacterReloadWeapon(WeaponData weapon, ItemData ammoItem)
 	{
 		debugString = "WaitCharacterReloadWeapon";
 		if (debugMode > 0) Debug.Log(this + " WaitCharacterReloadWeapon " + weapon + " ammo=" + ammoItem);

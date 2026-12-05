@@ -169,3 +169,19 @@ sur le déroulement des actions, seulement sur **qui peut agir et à quel coût*
 - Le passage temps réel ⇄ tour par tour devient un **changement d'état global** avec des règles par phase,
   au lieu de `if (IsTurnBasedMode())` cachés dans chaque routine.
 - Testable unitairement, et le cerveau IA devient lisible : décider → pousser des commandes → attendre la fin.
+
+## 6. Étape 1 réalisée (façade, comportement identique)
+
+- Nouveaux fichiers : `CharacterStateMachine.cs` (FSM par perso : `Assign(cmd)`, `StopAll()`,
+  `WaitUntilIdle()`, `IsBusy`, `CurrentCommand`, events `onCommandStarted/Stopped`) et
+  `CharacterCommand.cs` (vocabulaire de commandes : `MoveAndAttackCommand`, `ShootAtCommand`,
+  `PerformAttackCommand`, `InteractCommand`, `InteractAtWaypointCommand`, `MoveToDestinationCommand`,
+  `MoveToWaypointCommand`, `UseActionCommand`, `LookCommand`, `TalkCommand`, `UseItemOnCommand`,
+  `UseItemAtCommand`, `GiveItemCommand`, `DropItemCommand`, `ReloadCommand`).
+- `CharacterRoutines` devient une façade : chaque `Assign*` construit la commande équivalente et
+  appelle `fsm.Assign(...)` ; `StopAllRoutines()` → `fsm.StopAll()`. **Aucun call site modifié**
+  (GameInput, CharacterBrain, GameTurnManager inchangés, `activeInstances`/`AnyActiveRoutines()` conservés).
+- Sémantique préservée : commande trackée = stoppe la commande en cours + enregistrée dans
+  `activeInstances` ; `Talk`/`UseItemOn`/`UseItemAt` restent « fire and forget » (`ReplaceCurrent=false`).
+- Les routines historiques passent en `internal` (appelées par les commandes) ; `StartNewRoutine`/
+  `_WaitComplete` supprimés. Les classes d'état (`CharacterState`) arrivent à l'étape 2.
