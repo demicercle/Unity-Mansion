@@ -2,7 +2,7 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>État "Look" : le perso tourne vers une position (porté de WaitCharacterLookPosition).</summary>
-public class LookState : CharacterState
+public class LookState : CharacterFSMState
 {
 	private readonly Vector3 position;
 
@@ -26,7 +26,7 @@ public class LookState : CharacterState
 }
 
 /// <summary>État "UseAction" : action simple Run/Defend/Riposte (porté de WaitAction).</summary>
-public class UseActionState : CharacterState
+public class UseActionState : CharacterFSMState
 {
 	private readonly CharacterAction action;
 

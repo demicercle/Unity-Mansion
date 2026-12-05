@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// State machine par personnage — remplace progressivement CharacterRoutines.
-/// Reçoit des <see cref="CharacterCommand"/>, les convertit en <see cref="CharacterState"/>
+/// Reçoit des <see cref="CharacterCommand"/>, les convertit en <see cref="CharacterFSMState"/>
 /// (les commandes non migrées passent par LegacyRoutineState) et exécute l'état courant.
 /// Sémantique identique à l'ancien code :
 ///  - commande "tracked" (ReplaceCurrent=true) : StopAll() puis exécution, le perso est
@@ -16,7 +16,7 @@ public class CharacterStateMachine : MonoBehaviour
 {
 	public static int debugMode { get; set; }
 
-	public CharacterState CurrentState { get; private set; }
+	public CharacterFSMState CurrentState { get; private set; }
 	public bool IsBusy => owner && CharacterRoutines.activeInstances.Contains(owner);
 
 	[SerializeField] private string currentStateName = ""; // visible dans l'inspecteur en play mode
@@ -79,7 +79,7 @@ public class CharacterStateMachine : MonoBehaviour
 		return idleTcs.Task;
 	}
 
-	private IEnumerator RunState(CharacterCommand cmd, CharacterState state)
+	private IEnumerator RunState(CharacterCommand cmd, CharacterFSMState state)
 	{
 		CharacterRoutines.activeInstances.Add(owner);
 		CurrentState = state;

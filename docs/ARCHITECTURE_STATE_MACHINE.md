@@ -90,9 +90,9 @@ Le « tour » devient : `await` sur événements + `await fsm.WaitUntilIdle()` (
 ```csharp
 public class CharacterStateMachine : MonoBehaviour
 {
-    public CharacterState CurrentState { get; private set; }
+    public CharacterFSMState CurrentState { get; private set; }
     public bool IsBusy => CurrentState != null && CurrentState.IsRunning;
-    public event Action<CharacterState> onStateChanged;
+    public event Action<CharacterFSMState> onStateChanged;
     public event Action<CharacterCommand> onCommandCompleted;
 
     public void Enqueue(CharacterCommand cmd);      // file d'attente par perso
@@ -102,7 +102,7 @@ public class CharacterStateMachine : MonoBehaviour
 }
 ```
 
-États = classes `CharacterState` (Enter / Tick / Exit + `IEnumerator Run()`) :
+États = classes `CharacterFSMState` (Enter / Tick / Exit + `IEnumerator Run()`) :
 
 `IdleState`, `WaitTurnState` (phase combat, pas le tour du perso), `FollowState`, `MoveState`,
 `AttackState` (mélée + `ShootState` pour distance), `InteractState`, `UseItemState` (on target / at position),
@@ -184,11 +184,11 @@ sur le déroulement des actions, seulement sur **qui peut agir et à quel coût*
 - Sémantique préservée : commande trackée = stoppe la commande en cours + enregistrée dans
   `activeInstances` ; `Talk`/`UseItemOn`/`UseItemAt` restent « fire and forget » (`ReplaceCurrent=false`).
 - Les routines historiques passent en `internal` (appelées par les commandes) ; `StartNewRoutine`/
-  `_WaitComplete` supprimés. Les classes d'état (`CharacterState`) arrivent à l'étape 2.
+  `_WaitComplete` supprimés. Les classes d'état (`CharacterFSMState`) arrivent à l'étape 2.
 
 ## 7. Étape 2 commencée (états réels) — commit voir branche
 
-- `CharacterState` (base : `Enter/Run/Exit`, `Name`, `IsRunning`, accès `fsm`/`routines`/`self`) +
+- `CharacterFSMState` (base : `Enter/Run/Exit`, `Name`, `IsRunning`, accès `fsm`/`routines`/`self`) +
   `LegacyRoutineState` (encapsule une routine historique tant qu'elle n'est pas migrée).
 - `CharacterStateMachine` : `CurrentState` (champ `currentStateName` sérialisé pour l'inspecteur),
   `Assign(cmd)` → `cmd.CreateState(this)` → `RunState` (Enter → Run → Exit, tracking `activeInstances` inchangé).

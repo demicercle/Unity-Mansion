@@ -4,7 +4,7 @@ using System.Collections;
 /// État d'un personnage, exécuté par <see cref="CharacterStateMachine"/>.
 /// Cycle de vie : Enter() (définit fsm/Name) → Run() (coroutine) → Exit().
 /// </summary>
-public abstract class CharacterState
+public abstract class CharacterFSMState
 {
 	public string Name { get; protected set; }
 	public bool IsRunning { get; private set; }
@@ -38,7 +38,7 @@ public abstract class CharacterState
 /// État temporaire qui encapsule une routine historique (CharacterRoutines.Wait*)
 /// tant qu'elle n'est pas migrée dans sa propre classe d'état.
 /// </summary>
-public class LegacyRoutineState : CharacterState
+public class LegacyRoutineState : CharacterFSMState
 {
 	private readonly System.Func<IEnumerator> routineFactory;
 

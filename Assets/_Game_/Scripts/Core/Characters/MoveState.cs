@@ -5,7 +5,7 @@ using UnityEngine;
 /// État "Move" : déplacement vers une destination navmesh.
 /// Porté de CharacterRoutines.WaitCharacterMoved (losCheck=false, target=null).
 /// </summary>
-public class MoveState : CharacterState
+public class MoveState : CharacterFSMState
 {
 	private readonly Vector3 dest;
 	private readonly float reachDistance;
