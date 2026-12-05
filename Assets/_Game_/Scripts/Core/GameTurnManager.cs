@@ -12,6 +12,8 @@ public class GameTurnManager : MonoBehaviour
 {
 	private static GameTurnManager _instance;
 	public static GameTurnManager Instance => _instance;
+
+	public GameFlow Flow { get; private set; }
 	
 	public static int debugMode { get; set; }
 
@@ -43,6 +45,13 @@ public class GameTurnManager : MonoBehaviour
 	[SerializeField] private GameObject[] startupObjects = Array.Empty<GameObject>();
 
 	public bool IsTurnBasedMode() => turnBasedMode;
+
+	private void SetTurnMode(bool turnBased, bool player)
+	{
+		turnBasedMode = turnBased;
+		playerTurn = player;
+		Flow.EnterPhase(!turnBased ? GamePhase.RealTime : player ? GamePhase.CombatPlayerTurn : GamePhase.CombatEnemyTurn);
+	}
 
 	public bool PlayerCanSave() => !IsTurnBasedMode();
 	
@@ -138,6 +147,7 @@ public class GameTurnManager : MonoBehaviour
 	private void Awake()
 	{
 		_instance = this;
+		Flow = new GameFlow();
 		Debug.Log(this + " Awake");
 
 		Utils.GetOrAddComponent<NavmeshRebuilder>(gameObject); // "isMainInstance"
@@ -434,7 +444,7 @@ public class GameTurnManager : MonoBehaviour
 				{
 					if (turnBasedMode && ShouldExitTurnBased())
 					{
-						turnBasedMode = false;
+						SetTurnMode(false, playerTurn);
 						if(debugMode > 0) Debug.Log(this + " Switch To RealTime");
 						yield break;
 					}
@@ -497,7 +507,7 @@ public class GameTurnManager : MonoBehaviour
 		currentTurn = 0;
 		leaveTurnBased = false;
 		onPlayerChanged?.Invoke(true);
-		playerTurn = false;
+		SetTurnMode(false, false);
 		
 		foreach (var anyChar in levelCharacters)
 		{
@@ -528,7 +538,7 @@ public class GameTurnManager : MonoBehaviour
 
 			if (!turnBasedMode && (leaveTurnBased || IsAnyEnemyAroundCheck()))
 			{
-				turnBasedMode = true;
+				SetTurnMode(true, playerTurn);
 				if(debugMode > 0) Debug.Log(this + " Switch Turn Based Mode");
 			}
 			
@@ -575,7 +585,7 @@ public class GameTurnManager : MonoBehaviour
 	{
 		if(debugMode > 0) Debug.Log(this + " EndTurn playerTurn=" + playerTurn);
 		onTurnEnded?.Invoke();
-		playerTurn = false;
+		SetTurnMode(true, false);
 		onPlayerChanged?.Invoke(playerTurn); 
 		onTurnStarted?.Invoke(); // start other turn
 		if(rollDiceWhenTurnEnds) DicePool.RollNewDice();
@@ -588,7 +598,7 @@ public class GameTurnManager : MonoBehaviour
 		PartyRest();
 		
 		currentTurn += 1;
-		playerTurn = true;
+		SetTurnMode(true, true);
 		onTurnStarted?.Invoke();
 		if(debugMode > 0) Debug.Log(this + " NewTurn " + currentTurn);
 		if(rollDiceWhenTurnStarts) DicePool.RollNewDice();
@@ -597,7 +607,7 @@ public class GameTurnManager : MonoBehaviour
 	private void FirstTurn()
 	{
 		currentTurn = 1;
-		playerTurn = nextFirstTurnIsPlayer;
+		SetTurnMode(true, nextFirstTurnIsPlayer);
 		nextFirstTurnIsPlayer = false;
 		if(debugMode > 0) Debug.Log(this + " FirstTurn playerTurn=" + playerTurn);
 
@@ -750,6 +760,7 @@ public class GameTurnManager : MonoBehaviour
 					return;
 			}
 			
+			Flow.EnterPhase(GamePhase.GameOver);
 			onGameOver?.Invoke();
 		}
 	}

@@ -107,10 +107,7 @@ public class MoveToTargetState : CharacterFSMState
 				startTime = Time.time; // reset timeout
 			}
 
-			if (GameTurnManager.Instance.IsTurnBasedMode())
-				self.ConsumeMovePoints(deltaPos, true);
-			else
-				self.ConsumeMovePoints(0, true);
+			TurnRules.ConsumeMovement(self, deltaPos);
 		}
 
 		if (CharacterRoutines.debugMode > 0) Debug.Log(routines + " MoveToTargetState reached destination");

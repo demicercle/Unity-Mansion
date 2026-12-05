@@ -81,6 +81,12 @@ public class CharacterStateMachine : MonoBehaviour
 		return idleTcs.Task;
 	}
 
+	/// <summary>Version coroutine de WaitUntilIdle() (remplace les boucles "while (AnyActive()) yield return null;").</summary>
+	public IEnumerator WaitUntilIdleRoutine()
+	{
+		while (IsBusy) yield return null;
+	}
+
 	private IEnumerator RunUntracked(CharacterFSMState state)
 	{
 		yield return StartCoroutine(state.Run());

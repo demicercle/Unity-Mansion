@@ -209,8 +209,7 @@ public class CharacterBrain : MonoBehaviour
 					}
 				}
 				
-				do yield return null;
-				while (_selfCharacter.Routines.AnyActive());
+				yield return _selfCharacter.Routines.WaitIdle();
 				
 				if(!_selfCharacter.HasActions())
 				{
@@ -219,8 +218,7 @@ public class CharacterBrain : MonoBehaviour
 						if(debugMode > 0) Debug.Log(this + " TryChangeAttackPosition after reload");
 						yield return StartCoroutine(TryChangeAttackPosition());
 						
-						do yield return null;
-						while (_selfCharacter.Routines.AnyActive());
+						yield return _selfCharacter.Routines.WaitIdle();
 						
 						StopThink();
 					}
@@ -242,8 +240,7 @@ public class CharacterBrain : MonoBehaviour
 				yield return StartCoroutine(TryFindNewTargetToChase());
 			}
 
-			do yield return null;
-			while (_selfCharacter.Routines.AnyActive());
+			yield return _selfCharacter.Routines.WaitIdle();
 			
 			if (!_chaseCharacter)
 			{
@@ -266,8 +263,7 @@ public class CharacterBrain : MonoBehaviour
 				{
 					_selfCharacter.Routines.AssignUseAction(CharacterAction.Run);
 					
-					do yield return null;
-					while (_selfCharacter.Routines.AnyActive());
+					yield return _selfCharacter.Routines.WaitIdle();
 				}
 			}
 				
@@ -275,15 +271,13 @@ public class CharacterBrain : MonoBehaviour
 			{
 				_selfCharacter.Routines.AssignPerformAttack(_chaseCharacter);
 				
-				do yield return null;
-				while (_selfCharacter.Routines.AnyActive());
+				yield return _selfCharacter.Routines.WaitIdle();
 			}
 			else if (_selfCharacter.HasMovePoints())
 			{
 				_selfCharacter.Routines.AssignMoveAndAttack(_chaseCharacter, true, GameTurnManager.Instance.IsTurnBasedMode());
 				
-				do yield return null;
-				while (_selfCharacter.Routines.AnyActive());
+				yield return _selfCharacter.Routines.WaitIdle();
 			}
 		}
 
@@ -451,8 +445,7 @@ public class CharacterBrain : MonoBehaviour
 			var fallbackWp = allWaypoints.First();
 			if (debugMode > 0) Debug.Log(this + " TryChangeAttackPosition no target found, fallbackWP=" + fallbackWp);
 			_selfCharacter.Routines.AssignMoveToDestination(fallbackWp.GetPosition(), fallbackWp.radius, true);
-			do yield return null;
-			while (_selfCharacter.Routines.AnyActive());
+			yield return _selfCharacter.Routines.WaitIdle();
 		}
 
 		yield return StartCoroutine(TryUseFallbackAction());
@@ -505,8 +498,7 @@ public class CharacterBrain : MonoBehaviour
 			var fallbackWp = allWaypoints.First();
 			if (debugMode > 0) Debug.Log(this + " TryFindOptimalTargetPosition no target found, fallbackWP=" + fallbackWp);
 			_selfCharacter.Routines.AssignMoveToDestination(fallbackWp.GetPosition(), fallbackWp.radius, true);
-			do yield return null;
-			while (_selfCharacter.Routines.AnyActive());
+			yield return _selfCharacter.Routines.WaitIdle();
 		}
 
 		yield return StartCoroutine(TryUseFallbackAction());
@@ -532,8 +524,7 @@ public class CharacterBrain : MonoBehaviour
 			_selfCharacter.Routines.AssignUseAction(CharacterAction.Riposte);
 		}
 		
-		do yield return null;
-		while (_selfCharacter.Routines.AnyActive());
+		yield return _selfCharacter.Routines.WaitIdle();
 	}
 
 	private const int MaxAttemptToFindTarget = 6;

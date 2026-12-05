@@ -130,10 +130,7 @@ public class MoveState : CharacterFSMState
 				startTime = Time.time; // reset timeout
 			}
 
-			if (GameTurnManager.Instance.IsTurnBasedMode())
-				self.ConsumeMovePoints(deltaPos, true);
-			else
-				self.ConsumeMovePoints(0, true);
+			TurnRules.ConsumeMovement(self, deltaPos);
 		}
 
 		if (CharacterRoutines.debugMode > 0) Debug.Log(routines + " MoveState reached destination reachDistance=" + reach + " current navDistance=" + NavUtils.NavDistance(dest, self.GetPosition()));

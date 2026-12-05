@@ -41,6 +41,13 @@ public class CharacterRoutines : MonoBehaviour
 	{
 		return activeInstances.Contains(this);
 	}
+
+	public IEnumerator WaitIdle() => fsm.WaitUntilIdleRoutine();
+
+	public static IEnumerator WaitAllIdle()
+	{
+		while (AnyActiveRoutines()) yield return null;
+	}
 	
 	public void AssignMoveAndAttack(IAttackable target, bool losCheck, bool useAction)
 	{

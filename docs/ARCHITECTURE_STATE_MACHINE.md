@@ -218,3 +218,19 @@ sur le déroulement des actions, seulement sur **qui peut agir et à quel coût*
 - **Les 15 commandes ont toutes un `CreateState`** → `LegacyRoutineState` n'est plus utilisé par aucune commande (conservé comme fallback).
 - `CharacterRoutines` : 1282 → ~540 lignes, et ce ne sont plus que des wrappers 1-ligne + helpers internes + la façade `Assign*`.
 - Prochaine étape (3) : `GameFlow` — extraire la machine de phases (RealTime ⇄ PlayerTurn/EnemyTurn) de `GameTurnManager`, remplacer les coroutines `RealTimeCoroutine`/`TurnBasedCoroutine`/`WaitRoutines` par des transitions + `await fsm.WaitUntilIdle()`.
+
+## 10. Étape 3a : GameFlow (phase globale explicite) + TurnRules + WaitIdle
+
+- **`GameFlow`** (`GamePhase`: `Loading / RealTime / CombatPlayerTurn / CombatEnemyTurn / GameOver`,
+  `EnterPhase` + event `onPhaseChanged`) possédé par `GameTurnManager` (`Instance.Flow`).
+  `GameTurnManager` route tous ses changements de mode existants через `SetTurnMode(turnBased, player)`
+  → la phase est désormais explicite et observable (les anciens bool `turnBasedMode`/`playerTurn` restent,
+  behavior identique).
+- **`TurnRules`** : centralise les règles par phase — `ConsumeMovement(character, delta)` (move points
+  consommés seulement en combat) utilisé par `MoveState`/`MoveToTargetState` à la place des
+  `if (GameTurnManager.Instance.IsTurnBasedMode())` inline.
+- **`CharacterStateMachine.WaitUntilIdleRoutine()`** + `CharacterRoutines.WaitIdle()` / `WaitAllIdle()` ;
+  le `CharacterBrain` n'a plus de `do yield return null; while (AnyActive());` (sauf les 2 boucles
+  patrol/wander qui ont une vraie logique interne).
+- Étape 3b (suite) : remplacer les coroutines `RealTimeCoroutine`/`TurnBasedCoroutine`/`WaitRoutines`
+  du GTM par des transitions `GameFlow` + `await fsm.WaitUntilIdle()`.
