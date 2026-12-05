@@ -30,5 +30,6 @@ MonoBehaviour:
   useRange: 8
   useGroundRadius: 0.2
   isProjectile: 1
+  usageEffect: {fileID: 11400000, guid: 815702fab5de47488bdc653e751b7735, type: 3}
   isAmmo: 0
   maxQuantity: 1

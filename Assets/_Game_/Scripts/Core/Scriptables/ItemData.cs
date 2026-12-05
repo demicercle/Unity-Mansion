@@ -96,6 +96,7 @@ public class ItemData : ScriptableObject
 	}
 	
 	[Header("Usable")]
+	[SerializeField] private ItemEffect usageEffect;
 	[SerializeField] private TargetType targetType = TargetType.None;
 	[SerializeField] private CharacterAction actionType = CharacterAction.UseItem;
 	[SerializeField] private bool usableOnDead = false;
@@ -111,6 +112,8 @@ public class ItemData : ScriptableObject
 	private int currentQuantity;
 
 	public CharacterAction GetCharacterAction() => actionType;
+
+	public ItemEffect GetUsageEffect() => usageEffect;
 
 	public bool TurnBasedOnly() => turnBasedOnly;
 	
@@ -223,7 +226,7 @@ public class ItemData : ScriptableObject
 
 					if (projectile.Launch(startPosition, destination, out var clone))
 					{
-						UseOn(clone.gameObject, target.gameObject);
+						UseOn(clone.gameObject, target.gameObject, destination);
 						weapon.gameObject.SetActive(false);
 						return;
 					}
@@ -232,8 +235,19 @@ public class ItemData : ScriptableObject
 		}
 	}
 
-	public void UseOn(GameObject target, GameObject instigator)
+	public void UseOn(GameObject target, GameObject instigator) =>
+		UseOn(target, instigator, target ? target.transform.position : Vector3.zero);
+
+	/// <summary>Délègue le comportement à l'ItemEffect (usageEffect). worldPosition = position visée (lancer au sol).</summary>
+	public void UseOn(GameObject target, GameObject instigator, Vector3 worldPosition)
 	{
-		Debug.Log(this + " UseOn " + target + " by " + instigator);
+		if (usageEffect)
+		{
+			usageEffect.Use(new ItemUseContext(this, target, instigator, worldPosition));
+		}
+		else
+		{
+			Debug.Log(this + " UseOn " + target + " by " + instigator + " (pas de usageEffect)");
+		}
 	}
 }

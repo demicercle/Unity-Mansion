@@ -29,6 +29,17 @@ public static class DicePool
 		return rng.Next(0, 20) + 1;
 	}
 	
+	/// <summary>Lance "count" dés à "faces" faces (ex. 3d6) avec le RNG seedé du pool (hors mécanique d20). Retourne la somme.</summary>
+	public static int RollNdM(int count, int faces)
+	{
+		if (seed == 0 || rng == null)
+			SetSeed(GetRandomSeed());
+		var total = 0;
+		for (var i = 0; i < count; i++)
+			total += rng.Next(1, faces + 1);
+		return total;
+	}
+	
 	public static void RollNewDice()
 	{
 		if (seed == 0 || rng == null)
