@@ -35,6 +35,7 @@ public class MoveAndAttackCommand : CharacterCommand
 		this.raycastForDestructible = raycastForDestructible;
 	}
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterAttack(target, losCheck, raycastForDestructible);
+	public override CharacterFSMState CreateState(CharacterStateMachine fsm) => new MoveAttackState(target, losCheck, raycastForDestructible);
 }
 
 public class ShootAtCommand : CharacterCommand
@@ -43,6 +44,7 @@ public class ShootAtCommand : CharacterCommand
 	public readonly bool useAction;
 	public ShootAtCommand(Vector3 position, bool useAction) { this.position = position; this.useAction = useAction; }
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterShootAt(position, useAction);
+	public override CharacterFSMState CreateState(CharacterStateMachine fsm) => new ShootState(position, useAction);
 }
 
 public class PerformAttackCommand : CharacterCommand
@@ -51,6 +53,7 @@ public class PerformAttackCommand : CharacterCommand
 	public readonly bool useAction;
 	public PerformAttackCommand(IAttackable target, bool useAction) { this.target = target; this.useAction = useAction; }
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterPerformAttack(target, useAction);
+	public override CharacterFSMState CreateState(CharacterStateMachine fsm) => new AttackState(target, useAction);
 }
 
 public class InteractCommand : CharacterCommand
@@ -58,6 +61,7 @@ public class InteractCommand : CharacterCommand
 	public readonly PropComponent prop;
 	public InteractCommand(PropComponent prop) { this.prop = prop; }
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterInteract(prop);
+	public override CharacterFSMState CreateState(CharacterStateMachine fsm) => new InteractState(prop, null);
 }
 
 public class InteractAtWaypointCommand : CharacterCommand
@@ -65,7 +69,8 @@ public class InteractAtWaypointCommand : CharacterCommand
 	public readonly PropComponent prop;
 	public readonly Waypoint waypoint;
 	public InteractAtWaypointCommand(PropComponent prop, Waypoint waypoint) { this.prop = prop; this.waypoint = waypoint; }
-	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterInteractAtWaypoint(prop, waypoint);
+	public override IEnumerator CreateRoutine(CharacterRoutines r) { var st = new InteractState(prop, waypoint); st.Enter(r.Fsm); return st.Run(); }
+	public override CharacterFSMState CreateState(CharacterStateMachine fsm) => new InteractState(prop, waypoint);
 }
 
 public class MoveToDestinationCommand : CharacterCommand
@@ -122,6 +127,7 @@ public class UseItemOnCommand : CharacterCommand
 	public UseItemOnCommand(ItemData item, object target) { this.item = item; this.target = target; }
 	public override bool ReplaceCurrent => false;
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterUseItemOn(item, target);
+	public override CharacterFSMState CreateState(CharacterStateMachine fsm) => new UseItemState(item, target);
 }
 
 public class UseItemAtCommand : CharacterCommand
@@ -131,6 +137,7 @@ public class UseItemAtCommand : CharacterCommand
 	public UseItemAtCommand(ItemData item, Vector3 position) { this.item = item; this.position = position; }
 	public override bool ReplaceCurrent => false;
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterUseItemAt(item, position);
+	public override CharacterFSMState CreateState(CharacterStateMachine fsm) => new UseItemState(item, position);
 }
 
 public class GiveItemCommand : CharacterCommand

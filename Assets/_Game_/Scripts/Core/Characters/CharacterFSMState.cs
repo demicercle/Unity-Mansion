@@ -1,4 +1,5 @@
 using System.Collections;
+using UnityEngine;
 
 /// <summary>
 /// État d'un personnage, exécuté par <see cref="CharacterStateMachine"/>.
@@ -32,6 +33,10 @@ public abstract class CharacterFSMState
 
 	protected virtual void OnEnter() {}
 	protected virtual void OnExit() {}
+
+	/// <summary>Démarre une sous-routine legacy (méthode interne de CharacterRoutines) sur la FSM.</summary>
+	protected Coroutine StartRoutine(IEnumerator routine) => fsm.StartCoroutine(routine);
+}
 }
 
 /// <summary>

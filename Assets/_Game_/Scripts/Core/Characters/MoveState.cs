@@ -10,12 +10,16 @@ public class MoveState : CharacterFSMState
 	private readonly Vector3 dest;
 	private readonly float reachDistance;
 	private readonly bool raycastForDestructible;
+	private readonly bool losCheck;
+	private readonly IAttackable target;
 
-	public MoveState(Vector3 dest, float reachDistance, bool raycastForDestructible)
+	public MoveState(Vector3 dest, float reachDistance, bool raycastForDestructible, bool losCheck = false, IAttackable target = null)
 	{
 		this.dest = dest;
 		this.reachDistance = reachDistance;
 		this.raycastForDestructible = raycastForDestructible;
+		this.losCheck = losCheck;
+		this.target = target;
 	}
 
 	public override IEnumerator Run()
@@ -26,7 +30,7 @@ public class MoveState : CharacterFSMState
 		routines.SetDebugString("MoveState " + reach.ToString("N2"));
 		if (CharacterRoutines.debugMode > 0) Debug.Log("MoveState " + self + " reachDistance=" + reach + " currentDistance=" + currentDistance + " raycastForDestructible=" + raycastForDestructible);
 
-		if (currentDistance <= reach)
+		if (currentDistance <= reach && (!losCheck || self.LOSCheck(dest) || self.LOSCheck(target)))
 		{
 			if (CharacterRoutines.debugMode > 0) Debug.Log(routines + " MoveState character already at reachDistance=" + reach + ", abort");
 			yield break;
@@ -64,7 +68,7 @@ public class MoveState : CharacterFSMState
 		var startTime = Time.time;
 		while (true)
 		{
-			if (agent.ReachedDestination(dest, reach)) break; // destination reached
+			if (agent.ReachedDestination(dest, reach) && (!losCheck || self.LOSCheck(dest) || self.LOSCheck(target))) break; // destination reached
 
 			routines.debugTimeout = (Time.time - startTime);
 

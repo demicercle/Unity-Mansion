@@ -197,3 +197,16 @@ sur le déroulement des actions, seulement sur **qui peut agir et à quel coût*
   `MoveToDestinationCommand`/`LookCommand`/`UseActionCommand` les utilisent via `CreateState`.
 - Accès ouverts dans `CharacterRoutines` : consts en `internal`, `Self`, `debugTimeout`, `WaitCharacterRaycastForDestructible`.
 - Reste à migrer (étape 2 suite) : Attack/Shoot, Interact, UseItem, Talk, Give/Drop, Reload, Follow, MoveToWaypoint.
+
+## 8. Étape 2 suite : Attack/Shoot/Interact/UseItem migrés en états
+
+- Nouveaux états : `MoveAttackState`, `AttackState`, `ShootState` (AttackStates.cs),
+  `InteractState` (avec sous-flux waypoint/position), `UseItemState` (on target / at position).
+- `MoveState` prend désormais `losCheck`/`target` optionnels ; la routine legacy
+  `WaitCharacterMoved` est un wrapper vers `MoveState` (plus de duplication).
+- Les routines migrées de `CharacterRoutines` deviennent des wrappers 1-ligne vers l'état
+  (les helpers profonds restent en `internal` : `ProcessHit`, `ProcessLastShootResults`,
+  `YieldWeaponSwitch`, `WaitCharacterMovedToTarget`, `WaitForNavigation`, `LOSCheck`…).
+- Chemin fire-and-forget (Talk/UseItem*) passe aussi par des états (`RunUntracked`), sans tracking.
+- `CharacterRoutines` : 1282 → ~800 lignes (et ce n'est que le début).
+- Reste à migrer : Talk, GiveItem, DropItem, Reload, MoveToWaypoint (+ `WaitCharacterMovedToTarget`).

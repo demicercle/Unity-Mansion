@@ -49,7 +49,9 @@ public class CharacterStateMachine : MonoBehaviour
 		}
 		else
 		{
-			StartCoroutine(cmd.CreateRoutine(owner)); // fire and forget
+			var untracked = cmd.CreateState(this); // fire and forget
+			untracked.Enter(this);
+			StartCoroutine(RunUntracked(untracked));
 		}
 	}
 
@@ -77,6 +79,12 @@ public class CharacterStateMachine : MonoBehaviour
 		if (!IsBusy) return Task.CompletedTask;
 		if (idleTcs == null || idleTcs.Task.IsCompleted) idleTcs = new TaskCompletionSource<bool>();
 		return idleTcs.Task;
+	}
+
+	private IEnumerator RunUntracked(CharacterFSMState state)
+	{
+		yield return StartCoroutine(state.Run());
+		state.Exit();
 	}
 
 	private IEnumerator RunState(CharacterCommand cmd, CharacterFSMState state)
