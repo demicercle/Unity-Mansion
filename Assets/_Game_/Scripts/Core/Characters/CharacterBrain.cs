@@ -84,6 +84,7 @@ public class CharacterBrain : MonoBehaviour
 	private CharacterDetection _characterDetection;
 	private CharacterEntity _chaseCharacter;
 	private float _chaseDistance;
+	private Destructible _blockingDoor; // A : porte qui bloque le chemin vers _chaseCharacter
 	private PatrolRoute _patrolRoute;
 	private List<Waypoint> _waypointList;
 	private Waypoint _currentWaypoint;
@@ -295,7 +296,18 @@ public class CharacterBrain : MonoBehaviour
 			}
 			else if (_selfCharacter.HasMovePoints())
 			{
-				_selfCharacter.Routines.AssignMoveAndAttack(_chaseCharacter, true, GameTurnManager.Instance.IsTurnBasedMode());
+				if (_blockingDoor && !_blockingDoor.IsBroken())
+				{
+					// A : porte bloquante -> on se déplace jusqu'à elle ; le raycast de MoveState l'ouvrira/cassera à l'arrivée
+					if(debugMode > 0) Debug.Log(this + " move to blocking door " + _blockingDoor);
+					var doorPos = NavUtils.TryGetNearestNavPosition(_blockingDoor.GetPosition(), 2f, out var navPos) ? navPos : _blockingDoor.GetPosition();
+					_selfCharacter.Routines.AssignMoveToDestination(doorPos, _selfCharacter.GetRadius() + _blockingDoor.GetRadius() + _agent.GetMinReachDistance(), true);
+				}
+				else
+				{
+					_blockingDoor = null;
+					_selfCharacter.Routines.AssignMoveAndAttack(_chaseCharacter, true, GameTurnManager.Instance.IsTurnBasedMode());
+				}
 				
 				yield return _selfCharacter.Routines.WaitIdle();
 			}
@@ -602,6 +614,22 @@ public class CharacterBrain : MonoBehaviour
 			else
 			{
 				if(debugMode > 0) Debug.Log(this + " cannot find destination to " + newTarget + ", pick next one: " + allTargets.Count);
+				
+				// A (portes intelligentes) : aucun chemin vers la cible (porte fermée ?) -> on essaie d'aller à la porte qui bloque
+				if (TryFindBlockingDoor(newTarget, out var door))
+				{
+					_agent.StopMovement();
+					_agent.ClearDestination();
+					_agent.SetReachDistance(_selfCharacter.GetRadius() + door.GetRadius() + _agent.GetMinReachDistance());
+					yield return _agent.AssignDestination(door.GetPosition());
+					if (_agent.hasDestination)
+					{
+						if(debugMode > 0) Debug.Log(this + " no path to " + newTarget + " -> go to blocking door " + door);
+						_chaseCharacter = newTarget; // la vraie cible est conservée
+						_blockingDoor = door;
+						yield break;
+					}
+				}
 			}
 		}
 
@@ -614,6 +642,7 @@ public class CharacterBrain : MonoBehaviour
 		{
 			_chaseCharacter = bestTarget;
 			_chaseDistance = _agent.GetReachDistance();
+			_blockingDoor = null; // un chemin existe vers la cible : plus besoin de passer par une porte
 			if(debugMode > 0) Debug.Log(this + " gets new target: " + _chaseCharacter);
 			if(debugMode > 0) DebugDrawer.Line(_selfCharacter.GetEyesPosition(), _chaseCharacter.GetCenterPosition(), Color.red, 1.0f);
 			while (!_selfCharacter.IsFacingPosition(_chaseCharacter.GetPosition()))
@@ -622,6 +651,35 @@ public class CharacterBrain : MonoBehaviour
 				yield return null;
 			}
 		}
+	}
+
+	private static readonly float[] BlockingDoorRaycastHeights = { 0.3f, 0.9f, 1.5f };
+
+	/// <summary>A (portes intelligentes) : trouve la porte non cassée la plus proche qui bloque la ligne self -> target.</summary>
+	private bool TryFindBlockingDoor(CharacterEntity target, out Destructible door)
+	{
+		door = null;
+		var from = _selfCharacter.GetCenterPosition();
+		var delta = target.GetCenterPosition() - from;
+		var dist = delta.magnitude;
+		if (dist < 0.5f) return false;
+		var dir = delta / dist;
+
+		var bestDist = float.MaxValue;
+		foreach (var h in BlockingDoorRaycastHeights) // plusieurs hauteurs pour ne pas rater la porte derrière un meuble bas
+		{
+			foreach (var hit in Physics.RaycastAll(from + Vector3.up * h, dir, dist, Layers.MaskDestructible))
+			{
+				if (hit.distance < bestDist
+				    && hit.collider.TryGetComponent(out Destructible destructible)
+				    && destructible.IsDoor() && !destructible.IsBroken())
+				{
+					bestDist = hit.distance;
+					door = destructible;
+				}
+			}
+		}
+		return door;
 	}
 
 	private float CalculateAggro(CharacterEntity other)
@@ -677,6 +735,7 @@ public class CharacterBrain : MonoBehaviour
 
 		if(debugMode > 0) Debug.Log(this + " ForgetTarget " + _chaseCharacter);
 		_chaseCharacter = null;
+		_blockingDoor = null;
 	}
 
 	private void OnPartyIndexChanged(int index, int _)
