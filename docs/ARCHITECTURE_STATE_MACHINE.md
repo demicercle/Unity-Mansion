@@ -223,7 +223,7 @@ sur le déroulement des actions, seulement sur **qui peut agir et à quel coût*
 
 - **`GameFlow`** (`GamePhase`: `Loading / RealTime / CombatPlayerTurn / CombatEnemyTurn / GameOver`,
   `EnterPhase` + event `onPhaseChanged`) possédé par `GameTurnManager` (`Instance.Flow`).
-  `GameTurnManager` route tous ses changements de mode existants через `SetTurnMode(turnBased, player)`
+  `GameTurnManager` route tous ses changements de mode existants via `SetTurnMode(turnBased, player)`
   → la phase est désormais explicite et observable (les anciens bool `turnBasedMode`/`playerTurn` restent,
   behavior identique).
 - **`TurnRules`** : centralise les règles par phase — `ConsumeMovement(character, delta)` (move points
