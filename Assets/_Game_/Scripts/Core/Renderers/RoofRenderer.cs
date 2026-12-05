@@ -32,6 +32,7 @@ public class RoofRenderer : MonoBehaviour
 	private Material _material;
 	private Color _defaultColor;
 	private string _colorProperty = "_Color";
+	private static Shader _transparentShader; // Custom/RoofTransparent, mis en cache (Shader.Find ne marche en build que si le shader est inclus)
 
 	private void OnEnable()
 	{
@@ -45,6 +46,15 @@ public class RoofRenderer : MonoBehaviour
 		renderer = GetComponent<Renderer>();
 		_material = Instantiate(renderer.sharedMaterial);
 		renderer.sharedMaterial = _material;
+		
+		// force un shader transparent connu : le shader d'origine (ex. ShaderGraph "FogCubeTransparent")
+		// peut ne pas exposer _Color/alpha, ou sa variante transparente peut être strippée en build
+		if (_transparentShader == null) _transparentShader = Shader.Find("Custom/RoofTransparent");
+		if (_transparentShader && _material.shader != _transparentShader)
+		{
+			if (debugMode > 0) Debug.Log(this + " swap shader " + _material.shader.name + " -> " + _transparentShader.name);
+			_material.shader = _transparentShader; // garde les autres propriétés du matériau (_MainTex, _Color...)
+		}
 		
 		// force le mode transparence (Fade) pour que l'alpha soit pris en compte,
 		// quel que soit le matériau d'origine (opaque ou non) ; fallback _BaseColor si URP
