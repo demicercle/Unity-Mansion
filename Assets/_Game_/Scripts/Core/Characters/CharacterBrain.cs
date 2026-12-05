@@ -17,6 +17,7 @@ public class CharacterBrain : MonoBehaviour
 	private const float AggroHDistanceScale = 0.9f;
 	private const float AggroVDistanceScale = 1.9f;
 	private const float MaxAggro = 10.0f;
+	private const int MaxPathSearchesPerThink = 4; // C : budget de recherches A* par Think
 	private const float DefaultWaitSeconds = 0.25f;
 	private const float MinDistanceToDetectMovement = 0.20f;
 	
@@ -94,6 +95,7 @@ public class CharacterBrain : MonoBehaviour
 	private float _startedThinkingTime;
 	private Vector3 _lastPosition;
 	private CharacterAgent _agent;
+	private int _pathSearchesLeft;
 	
 	private void Awake()
 	{
@@ -142,6 +144,7 @@ public class CharacterBrain : MonoBehaviour
 	private IEnumerator Think()
 	{
 		IsThinking = true;
+		_pathSearchesLeft = MaxPathSearchesPerThink; // C : reset du budget de recherches de path
 		
 		if (debugMode > 0) Debug.Log(this + " Thinking...");
 		yield return new WaitForSeconds(DefaultWaitSeconds);
@@ -457,6 +460,7 @@ public class CharacterBrain : MonoBehaviour
 				    && Vector3.Distance(wp.GetPosition(), newTarget.GetPosition()) <= _selfCharacter.GetAttackRange()
 				    && _selfCharacter.LOSCheck(wp.GetPosition() + _selfCharacter.GetEyesPosition(true), newTarget.GetCenterPosition()))
 				{
+					if (!ConsumePathSearchBudget()) yield break; // C : budget de recherches de path épuisé
 					_agent.StopMovement();
 					_agent.ClearDestination();
 					_agent.SetReachDistance(wp.radius);
@@ -503,6 +507,7 @@ public class CharacterBrain : MonoBehaviour
 				    && Vector3.Distance(wp.GetPosition(), newTarget.GetPosition()) <= _selfCharacter.GetAttackRange()
 				    && _selfCharacter.LOSCheck(wp.GetPosition() + _selfCharacter.GetEyesPosition(true), newTarget.GetCenterPosition()))
 				{
+					if (!ConsumePathSearchBudget()) yield break; // C : budget de recherches de path épuisé
 					_agent.StopMovement();
 					_agent.ClearDestination();
 					_agent.SetReachDistance(wp.radius);
@@ -588,10 +593,11 @@ public class CharacterBrain : MonoBehaviour
 				break;
 			}
 			
+			if (!ConsumePathSearchBudget()) continue; // C : budget épuisé -> cible suivante sans recherche
 			_agent.StopMovement();
 			_agent.ClearDestination();
 			_agent.SetReachDistance(_selfCharacter.GetAttackRange() + attempt * _selfCharacter.GetRadius() * 2f);
-			if (debugMode > 0) Debug.Log(this + " search path to possible target " + newTarget + " attempt=" + attempt + " reachDistance=" + _agent.GetReachDistance());
+			if (debugMode > 0) Debug.Log(this + " search path to possible target " + newTarget + " attempt=" + attempt + " reachDistance=" + _agent.GetReachDistance() + " budget=" + _pathSearchesLeft);
 			yield return _agent.AssignDestination(newTarget.GetPosition());
 			if (_agent.hasDestination)
 			{
@@ -616,7 +622,7 @@ public class CharacterBrain : MonoBehaviour
 				if(debugMode > 0) Debug.Log(this + " cannot find destination to " + newTarget + ", pick next one: " + allTargets.Count);
 				
 				// A (portes intelligentes) : aucun chemin vers la cible (porte fermée ?) -> on essaie d'aller à la porte qui bloque
-				if (TryFindBlockingDoor(newTarget, out var door))
+				if (TryFindBlockingDoor(newTarget, out var door) && ConsumePathSearchBudget()) // C : la recherche vers la porte consomme aussi le budget
 				{
 					_agent.StopMovement();
 					_agent.ClearDestination();
@@ -651,6 +657,18 @@ public class CharacterBrain : MonoBehaviour
 				yield return null;
 			}
 		}
+	}
+
+	/// <summary>C : consomme un crédit de recherche de path A* ; false quand le budget du Think est épuisé.</summary>
+	private bool ConsumePathSearchBudget()
+	{
+		if (_pathSearchesLeft <= 0)
+		{
+			if (debugMode > 0) Debug.Log(this + " path search budget exhausted (" + MaxPathSearchesPerThink + "/think)");
+			return false;
+		}
+		_pathSearchesLeft--;
+		return true;
 	}
 
 	private static readonly float[] BlockingDoorRaycastHeights = { 0.3f, 0.9f, 1.5f };
