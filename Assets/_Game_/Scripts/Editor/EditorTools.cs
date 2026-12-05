@@ -141,7 +141,7 @@ public static class EditorTools
 		}
 	}
 	
-	[MenuItem("Tools/Selection/UnfoldAllGameObjects")]
+	/*[MenuItem("Tools/Selection/UnfoldAllGameObjects")]
 	private static void UnfoldAllGameObjects()
 	{
 		// Récupère la fenêtre Hierarchy
@@ -166,9 +166,9 @@ public static class EditorTools
 		}
 		
 		hierarchyWindow.Repaint();
-	}
+	}*/
 	
-	private static void SetExpandedRecursive(Transform transform, bool expanded)
+	/*private static void SetExpandedRecursive(Transform transform, bool expanded)
 	{
 		// Utilise la réflexion pour accéder à la propriété "expanded" de la Hierarchy
 		var sceneHierarchyWindowType = typeof(EditorWindow).Assembly.GetType("UnityEditor.SceneHierarchyWindow");
@@ -187,7 +187,7 @@ public static class EditorTools
 			setExpandedMethod.Invoke(sceneHierarchyWindow, new object[] { transform.GetInstanceID(), expanded });
 			#pragma warning restore CS0619
 		}
-	}
+	}*/
 	
 
 	#endregion
