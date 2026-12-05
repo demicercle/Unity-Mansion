@@ -48,6 +48,7 @@ public class MoveToTargetState : CharacterFSMState
 		agent.StartMove();
 
 		var startTime = Time.time;
+		var lastDestructibleRaycast = -1f; // -1 => premier raycast immédiat
 		while (agent.GetTargetDestination(out var dest) && !agent.ReachedDestination(dest, reachDistance))
 		{
 			routines.debugTimeout = (Time.time - startTime);
@@ -87,8 +88,9 @@ public class MoveToTargetState : CharacterFSMState
 				yield break;
 			}
 
-			if (raycastForDestructible)
+			if (raycastForDestructible && Time.time - lastDestructibleRaycast >= CharacterRoutines.DestructibleRaycastInterval)
 			{
+				lastDestructibleRaycast = Time.time;
 				yield return StartRoutine(routines.WaitCharacterRaycastForDestructible());
 			}
 

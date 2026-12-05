@@ -12,6 +12,7 @@ public class CharacterRoutines : MonoBehaviour
 	internal const float SearchPathTimeout = 8.0f;
 	internal const float DefaultWaitSeconds = 1.0f;
 	internal const float MinDeltaToMove = 0.01f;
+	internal const float DestructibleRaycastInterval = 0.1f; // throttle du raycast "porte en face" pendant un déplacement
 	internal const float MinGiveDistance = 0.15f;
 	internal const float PatrolSpeedScale = 0.45f;
 	

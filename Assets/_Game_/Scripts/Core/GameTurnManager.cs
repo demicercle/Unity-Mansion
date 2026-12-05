@@ -501,7 +501,11 @@ public class GameTurnManager : MonoBehaviour
 				
 				if(debugMode > 0) Debug.Log(this + " start think " + otherBrain);
 				otherBrain.StartThink();
-				await AsyncWait.DoWhile(() => !otherCharacter.IsDead() && otherBrain.IsThinking);
+				var thinkTask = otherBrain.WaitUntilDone();
+				do
+				{
+					await Task.Yield();
+				} while (!thinkTask.IsCompleted && !otherCharacter.IsDead());
 				
 				await WaitRoutinesAsync();
 				

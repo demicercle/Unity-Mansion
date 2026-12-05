@@ -66,6 +66,7 @@ public class MoveState : CharacterFSMState
 		agent.StartMove();
 
 		var startTime = Time.time;
+		var lastDestructibleRaycast = -1f; // -1 => premier raycast immédiat
 		while (true)
 		{
 			if (agent.ReachedDestination(dest, reach) && (!losCheck || self.LOSCheck(dest) || self.LOSCheck(target))) break; // destination reached
@@ -101,8 +102,9 @@ public class MoveState : CharacterFSMState
 				yield break;
 			}
 
-			if (raycastForDestructible)
+			if (raycastForDestructible && Time.time - lastDestructibleRaycast >= CharacterRoutines.DestructibleRaycastInterval)
 			{
+				lastDestructibleRaycast = Time.time;
 				yield return fsm.StartCoroutine(routines.WaitCharacterRaycastForDestructible());
 			}
 

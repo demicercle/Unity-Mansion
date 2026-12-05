@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Threading.Tasks;
+using Task = System.Threading.Tasks.Task; // alias anti-ambiguïté
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Events;
@@ -32,6 +34,22 @@ public class CharacterBrain : MonoBehaviour
 	public UnityEvent onStartThink;
 	
 	public bool IsThinking { get; private set; }
+
+	private TaskCompletionSource<bool> doneTcs;
+
+	/// <summary>Task résolue quand le brain a fini de réfléchir (remplace le polling "while (IsThinking) yield return null;").</summary>
+	public Task WaitUntilDone()
+	{
+		if (!IsThinking) return Task.CompletedTask;
+		if (doneTcs == null || doneTcs.Task.IsCompleted) doneTcs = new TaskCompletionSource<bool>();
+		return doneTcs.Task;
+	}
+
+	private void CompleteDone()
+	{
+		if (!IsThinking && doneTcs != null && !doneTcs.Task.IsCompleted)
+			doneTcs.SetResult(true);
+	}
 	
 	public void StopThink()
 	{
@@ -42,6 +60,7 @@ public class CharacterBrain : MonoBehaviour
 		
 		StopAllCoroutines();
 		IsThinking = false;
+		CompleteDone();
 	}
 	
 	public void StartThink()
@@ -145,6 +164,7 @@ public class CharacterBrain : MonoBehaviour
 		if(debugMode > 1) Debug.Log(this + " ends");
 
 		IsThinking = false;
+		CompleteDone();
 	}
 
 	private void ResetTimeout()
