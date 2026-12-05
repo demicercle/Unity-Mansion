@@ -244,3 +244,27 @@ sur le déroulement des actions, seulement sur **qui peut agir et à quel coût*
 - Nouvelle commande console `debug_flow 1` pour logger les transitions `[GameFlow] X -> Y`.
 - Comportement identique ; prochaine étape 3c : remplacer les coroutines restantes du GTM
   (attentes caméra/tours) par des `await` sur `fsm.WaitUntilIdle()` / timers.
+
+## 12. Étape 3c : boucles de phase du GTM en async (GameFlow-driven)
+
+- **Nouveau `AsyncWait`** (`Assets/_Game_/Scripts/Core/AsyncWait.cs`) : petites aides `async Task`
+  qui remplacent les `yield return` des boucles de pilotage :
+  - `AsyncWait.Seconds(n)` = `yield return new WaitForSeconds(n)` (timer scalé via `Time.time`) ;
+  - `AsyncWait.DoWhile(cond)` = `do { yield return null; } while (cond)` (attend ≥ 1 frame) ;
+  - `AsyncWait.While(cond)` / `AsyncWait.Until(cond)` pour les conditions arbitraires.
+  Les continuations reviennent sur le thread principal à chaque `await Task.Yield()`
+  (SynchronizationContext Unity).
+- **`GameTurnManager`** :
+  - `TurnBasedCoroutine()` → **`TurnBasedLoopAsync()`** (`async Task`), `RealTimeCoroutine()` →
+    **`RealTimeLoopAsync()`** ; traduction mécanique 1:1 (`WaitForSeconds` → `AsyncWait.Seconds`,
+    spins `do/while` → `AsyncWait.DoWhile`, `yield break` → `return`).
+  - `WaitRoutines()`/`YieldRoutines()` → **`WaitRoutinesAsync()`** : attend désormais les FSM
+    elles-mêmes via `await Task.WhenAll(activeRoutines.Select(r => r.Fsm.WaitUntilIdle()))`
+    au lieu de scruter `AnyActiveRoutines()` frame par frame (+ `waitTime` inchangé).
+  - `WaitNavigationDirty()` (coroutine) → **`WaitNavigationDirtyAsync()`** dans les boucles async ;
+    la version coroutine est conservée pour les coroutines de chargement (`LoadLevel`/`Start`/`LoadGame`).
+  - `MainCoroutine()` reste la coroutine d'entrée Unity mais devient un **pont async** : elle lit
+    `Flow.IsCombat`, lance la boucle async de la phase courante et l'attend frame par frame
+    (`while (!task.IsCompleted) yield return null;`), en loggant les exceptions (`IsFaulted`).
+- Comportement identique ; le pilotage du mode de jeu est maintenant entièrement piloté par
+  `GameFlow` (dispatch) + `await` (attentes), sans coroutines imbriquées dans les phases.

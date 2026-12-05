@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Collections;
 using System.Linq;
+using System.Threading.Tasks;
+using Task = System.Threading.Tasks.Task; // alias anti-ambiguïté
 using Pathfinding;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -354,17 +356,35 @@ public class GameTurnManager : MonoBehaviour
 
 	private IEnumerator MainCoroutine()
 	{
-		if(debugMode > 0) Debug.Log(this + " starts MainCoroutine");
+		if(debugMode > 0) Debug.Log(this + " starts MainCoroutine (pont async)");
 		
 		while (true)
 		{
-			if (Flow.IsCombat)
-				yield return StartCoroutine(TurnBasedCoroutine());
-			else
-				yield return StartCoroutine(RealTimeCoroutine());
+			// Pilotage par GameFlow : chaque itération lance la boucle async de la phase
+			// courante, puis l'attend frame par frame (remplace StartCoroutine(TurnBasedCoroutine/RealTimeCoroutine)).
+			Task phaseTask = null;
+			try
+			{
+				phaseTask = Flow.IsCombat ? TurnBasedLoopAsync() : RealTimeLoopAsync();
+			}
+			catch (System.Exception e) // exception levée avant le premier await (pas de yield dans un catch)
+			{
+				Debug.LogException(e);
+			}
+			
+			if (phaseTask != null)
+			{
+				while (!phaseTask.IsCompleted)
+					yield return null;
+				
+				if (phaseTask.IsFaulted)
+					Debug.LogException(phaseTask.Exception);
+			}
+			
 			yield return null; // safety for loop
 		}
 	}
+	
 	
 	private Coroutine DisableAudio(bool disabled)
 	{
@@ -395,9 +415,9 @@ public class GameTurnManager : MonoBehaviour
 		yield return StartCoroutine(playerStart.SpawnParty());
 	}
 
-	private IEnumerator TurnBasedCoroutine()
+	private async Task TurnBasedLoopAsync()
 	{
-		if(debugMode > 0) Debug.Log(this + " Enters TurnBasedCoroutine");
+		if(debugMode > 0) Debug.Log(this + " Enters TurnBasedLoopAsync");
 		onTurnBasedChanged?.Invoke(true);
 		
 		currentTurn = 0;
@@ -413,20 +433,17 @@ public class GameTurnManager : MonoBehaviour
 					cameraPivot.Focus(focusCharacter);
 					focusCharacter = null;
 					
-					yield return new WaitForSeconds(focusCharacterSeconds);
+					await AsyncWait.Seconds(focusCharacterSeconds);
 				}
 				
-				do
-				{
-					yield return null;
-				} while (levelCharacters.Any(c => c.TryGetAnimation(out var anim) && anim.IsSwitchingWeapons));
+				await AsyncWait.DoWhile(() => levelCharacters.Any(c => c.TryGetAnimation(out var anim) && anim.IsSwitchingWeapons));
 			}
 			else // it is NOT the first turn
 			{
 				NewTurn();
 				
-				yield return YieldRoutines();
-				yield return WaitNavigationDirty();
+				await WaitRoutinesAsync();
+				await WaitNavigationDirtyAsync();
 			}
 
 			if (IsPlayerTurn())
@@ -437,7 +454,7 @@ public class GameTurnManager : MonoBehaviour
 				if(CharacterSelection.TryGetSelectedCharacter(out var selectedCharacter))
 					cameraPivot.Focus(selectedCharacter);
 				
-				yield return new WaitForSeconds(focusCharacterSeconds); 
+				await AsyncWait.Seconds(focusCharacterSeconds); 
 				
 				while (IsPlayerTurn())
 				{
@@ -445,62 +462,59 @@ public class GameTurnManager : MonoBehaviour
 					{
 						SetTurnMode(false, playerTurn);
 						if(debugMode > 0) Debug.Log(this + " Switch To RealTime");
-						yield break;
+						return;
 					}
 					
-					yield return YieldRoutines();
-					yield return WaitNavigationDirty();
+					await WaitRoutinesAsync();
+					await WaitNavigationDirtyAsync();
 				}
 
 				CharacterSelection.SelectCharacter(null);
-				yield return new WaitForSeconds(turnChangedSeconds);
+				await AsyncWait.Seconds(turnChangedSeconds);
 			}
 			
-			yield return WaitNavigationDirty();
-		
+			await WaitNavigationDirtyAsync();
+			
 			foreach (var otherCharacter in levelCharacters)
 			{
 				if (otherCharacter.InParty()) continue;
 				if (otherCharacter.IsDead()) continue;
 				if (!otherCharacter.IsCharacterRevealed()) continue;
 				
-				yield return YieldRoutines(); // for possible scripts
+				await WaitRoutinesAsync(); // for possible scripts
 				
 				currentAICharacter = otherCharacter;
 				
 				otherCharacter.Rest(); // rest not player character
 				
 				cameraPivot.StartFollow(otherCharacter.transform);
-				yield return new WaitForSeconds(focusCharacterSeconds);
+				await AsyncWait.Seconds(focusCharacterSeconds);
 
 				if (!otherCharacter.TryGetComponent(out CharacterBrain otherBrain))
 				{
 					Debug.LogWarning(otherCharacter + " has no brain");
-					yield return new WaitForSeconds(noActionsSeconds);
+					await AsyncWait.Seconds(noActionsSeconds);
 					continue;
 				}
 				
-				yield return WaitNavigationDirty();
+				await WaitNavigationDirtyAsync();
 				
 				if(debugMode > 0) Debug.Log(this + " start think " + otherBrain);
 				otherBrain.StartThink();
-				do
-				{
-					yield return null;
-				} while (!otherCharacter.IsDead() && otherBrain.IsThinking);
+				await AsyncWait.DoWhile(() => !otherCharacter.IsDead() && otherBrain.IsThinking);
 				
-				yield return YieldRoutines();
+				await WaitRoutinesAsync();
 				
-				yield return WaitNavigationDirty();
+				await WaitNavigationDirtyAsync();
 			}
 			
-			yield return new WaitForSeconds(turnChangedSeconds);
+			await AsyncWait.Seconds(turnChangedSeconds);
 		}
 	}
-
-	private IEnumerator RealTimeCoroutine()
+	
+	private async Task RealTimeLoopAsync()
 	{
-		if(debugMode > 0) Debug.Log(this + " Enters RealTimeCoroutine");
+		if(debugMode > 0) Debug.Log(this + " Enters RealTimeLoopAsync");
 		onTurnBasedChanged?.Invoke(false);
 
 		currentTurn = 0;
@@ -532,8 +546,8 @@ public class GameTurnManager : MonoBehaviour
 					otherBrain.StartThink();
 			}
 
-			yield return new WaitForSeconds(realTimeTicks);
-			yield return YieldRoutines();
+			await AsyncWait.Seconds(realTimeTicks);
+			await WaitRoutinesAsync();
 
 			if (!Flow.IsCombat && (leaveTurnBased || IsAnyEnemyAroundCheck()))
 			{
@@ -541,27 +555,34 @@ public class GameTurnManager : MonoBehaviour
 				if(debugMode > 0) Debug.Log(this + " Switch Turn Based Mode");
 			}
 			
-			yield return WaitNavigationDirty();
+			await WaitNavigationDirtyAsync();
 			
 		} while (!Flow.IsCombat);
 	}
 	
-	private Coroutine YieldRoutines() => StartCoroutine(WaitRoutines());
-	
-	private IEnumerator WaitRoutines()
+	/// <summary>
+	/// Version async de l'ancien WaitRoutines() : attend que chaque FSM de perso active
+	/// redevienne idle ("await fsm.WaitUntilIdle()"), plus le waitTime éventuel, frame par frame.
+	/// </summary>
+	private async Task WaitRoutinesAsync()
 	{
 		do
 		{
 			if(debugMode > 1) Debug.Log(this + " WaitRoutines WaitTime=" + waitTime.ToString("N2") + " " + CharacterRoutines.activeInstances.Count + "\n>" + Utils.ArrayStr(CharacterRoutines.activeInstances));
 			
-			yield return null;
+			if (turnBasedMode && CharacterRoutines.AnyActiveRoutines())
+				await Task.WhenAll(CharacterRoutines.GetActiveRoutines().Select(r => r.Fsm ? r.Fsm.WaitUntilIdle() : Task.CompletedTask));
+			else
+				await Task.Yield();
 
 			if (waitTime > 0)
 				waitTime = Mathf.Max(waitTime - Time.deltaTime, 0f);
 		}
 		while ( (turnBasedMode && CharacterRoutines.AnyActiveRoutines()) || waitTime != 0f);
 	}
-
+	
+	private Task WaitNavigationDirtyAsync() => AsyncWait.DoWhile(NavmeshRebuilder.IsNavigationDirty);
+	
 	private Coroutine WaitNavigationDirty()
 	{
 		return StartCoroutine(DoWaitNavigationDirty());
