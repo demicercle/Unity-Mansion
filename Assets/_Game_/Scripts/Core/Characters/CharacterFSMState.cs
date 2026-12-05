@@ -37,7 +37,6 @@ public abstract class CharacterFSMState
 	/// <summary>Démarre une sous-routine legacy (méthode interne de CharacterRoutines) sur la FSM.</summary>
 	protected Coroutine StartRoutine(IEnumerator routine) => fsm.StartCoroutine(routine);
 }
-}
 
 /// <summary>
 /// État temporaire qui encapsule une routine historique (CharacterRoutines.Wait*)
