@@ -18,6 +18,8 @@ public class CharacterStateMachine : MonoBehaviour
 	public CharacterCommand CurrentCommand { get; private set; }
 	public bool IsBusy => owner && CharacterRoutines.activeInstances.Contains(owner);
 
+	[SerializeField] private string currentCommandName = ""; // visible dans l'inspecteur en play mode
+
 	public event System.Action<CharacterCommand> onCommandStarted, onCommandStopped;
 
 	private CharacterRoutines owner;
@@ -54,6 +56,7 @@ public class CharacterStateMachine : MonoBehaviour
 			StopAllCoroutines();
 			CharacterRoutines.activeInstances.Remove(owner);
 			CurrentCommand = null;
+			currentCommandName = "";
 			owner.NotifyStopped();
 			CompleteIdle();
 		}
@@ -71,6 +74,7 @@ public class CharacterStateMachine : MonoBehaviour
 	{
 		CharacterRoutines.activeInstances.Add(owner);
 		CurrentCommand = cmd;
+		currentCommandName = cmd.CommandName;
 		owner.SetDebugString(cmd.CommandName);
 		onCommandStarted?.Invoke(cmd);
 		if (debugMode > 0) Debug.Log(this + " start command " + cmd.CommandName);
@@ -79,6 +83,7 @@ public class CharacterStateMachine : MonoBehaviour
 
 		CharacterRoutines.activeInstances.Remove(owner);
 		CurrentCommand = null;
+		currentCommandName = "";
 		onCommandStopped?.Invoke(cmd);
 		owner.NotifyStopped();
 		owner.SetDebugString("");

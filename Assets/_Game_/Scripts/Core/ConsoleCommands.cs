@@ -365,6 +365,12 @@ public class ConsoleCommands : MonoBehaviour
 	{
 		Debug.Log("debug_routines=" + (CharacterRoutines.debugMode = value));
 	}
+
+	[ConsoleMethod("debug_fsm", "")]
+	public static void _DebugFsm(int value)
+	{
+		Debug.Log("debug_fsm=" + (CharacterStateMachine.debugMode = value));
+	}
 	
 	[ConsoleMethod("debug_input", "")]
 	public static void _DebugInput(int value)
