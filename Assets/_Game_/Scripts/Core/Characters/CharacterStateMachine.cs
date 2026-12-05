@@ -32,7 +32,7 @@ public class CharacterStateMachine : MonoBehaviour
 	/// <summary>Envoie une commande à la FSM (remplace la commande en cours si cmd.ReplaceCurrent).</summary>
 	public void Assign(CharacterCommand cmd)
 	{
-		if (!owner || !cmd) return;
+		if (owner == null || cmd == null) return;
 
 		if (cmd.ReplaceCurrent)
 		{

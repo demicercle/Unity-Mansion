@@ -184,7 +184,7 @@ public class GameCanvas : MonoBehaviour
 		var selfEventSystem = GetComponentInChildren<EventSystem>();
 		if (selfEventSystem)
 		{
-			foreach (var otherEventSystem in FindObjectsByType<EventSystem>(default))
+			foreach (var otherEventSystem in FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
 			{
 				if (otherEventSystem != selfEventSystem)
 				{

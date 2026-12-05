@@ -82,7 +82,7 @@ public static class EditorTools
 	private static void MapCheck_InvalidColliders()
 	{
 		var invalidColliders = new List<Object>();
-		var colliders = Object.FindObjectsByType<Collider>(default);
+		var colliders = Object.FindObjectsByType<Collider>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
 		foreach (var collider in colliders)
 		{
 			var localScale = collider.transform.localScale;

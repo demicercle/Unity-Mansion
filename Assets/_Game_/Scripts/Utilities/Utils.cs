@@ -172,7 +172,7 @@ public static class Utils
 		return go && go.TryGetComponent(out component);
 	}
 
-	public static T[] FindObjects<T>() where T : Object => Object.FindObjectsByType<T>(default);
+	public static T[] FindObjects<T>() where T : Object => Object.FindObjectsByType<T>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
 	public static T FindFirstObject<T>() where T : Object => FindObjects<T>().FirstOrDefault();
 
 	public static void DrawGizmosPath(Vector3[] path, bool closedLoop)
