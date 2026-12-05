@@ -2,6 +2,9 @@ using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 
+// Unity 6: GetInstanceID() est obsolete-as-error (CS0619) -> on garde l'API int historique du pack tiers
+#pragma warning disable CS0619
+
 // Cartoon FX  - (c) 2012-2016 Jean Moreno
 
 // Spawn System:

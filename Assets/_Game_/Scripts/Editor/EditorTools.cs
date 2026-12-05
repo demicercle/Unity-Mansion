@@ -183,7 +183,9 @@ public static class EditorTools
 
 		if (setExpandedMethod != null)
 		{
+			#pragma warning disable CS0619 // Unity 6: GetInstanceID obsolete-as-error, appel reflechi best-effort
 			setExpandedMethod.Invoke(sceneHierarchyWindow, new object[] { transform.GetInstanceID(), expanded });
+			#pragma warning restore CS0619
 		}
 	}
 	
