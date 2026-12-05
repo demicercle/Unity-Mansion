@@ -234,3 +234,13 @@ sur le déroulement des actions, seulement sur **qui peut agir et à quel coût*
   patrol/wander qui ont une vraie logique interne).
 - Étape 3b (suite) : remplacer les coroutines `RealTimeCoroutine`/`TurnBasedCoroutine`/`WaitRoutines`
   du GTM par des transitions `GameFlow` + `await fsm.WaitUntilIdle()`.
+
+## 11. Étape 3b : GameFlow source de vérité unique
+
+- `turnBasedMode` / `playerTurn` ne sont plus des champs mais des **propriétés adossées à `Flow`**
+  (`Flow.IsCombat` / `Flow.Phase == CombatPlayerTurn`) ; `SetTurnMode` ne fait plus que `Flow.EnterPhase(...)`.
+- `MainCoroutine` dispatche sur `Flow.IsCombat` (RealTime vs TurnBased) ; les boucles internes lisent
+  `Flow.IsCombat` / `Flow.Phase` au lieu des booléens.
+- Nouvelle commande console `debug_flow 1` pour logger les transitions `[GameFlow] X -> Y`.
+- Comportement identique ; prochaine étape 3c : remplacer les coroutines restantes du GTM
+  (attentes caméra/tours) par des `await` sur `fsm.WaitUntilIdle()` / timers.

@@ -48,8 +48,6 @@ public class GameTurnManager : MonoBehaviour
 
 	private void SetTurnMode(bool turnBased, bool player)
 	{
-		turnBasedMode = turnBased;
-		playerTurn = player;
 		Flow.EnterPhase(!turnBased ? GamePhase.RealTime : player ? GamePhase.CombatPlayerTurn : GamePhase.CombatEnemyTurn);
 	}
 
@@ -137,9 +135,9 @@ public class GameTurnManager : MonoBehaviour
 	private LevelData currentLevelData;
 	private LevelComponent currentLevelComponent;
 	private int currentTurn;
-	private bool playerTurn;
+	private bool playerTurn => Flow.Phase == GamePhase.CombatPlayerTurn;
 	private bool isLoading;
-	private bool turnBasedMode;
+	private bool turnBasedMode => Flow.IsCombat;
 	private bool leaveTurnBased;
 	private bool nextFirstTurnIsPlayer;
 	private float waitTime;
@@ -360,9 +358,10 @@ public class GameTurnManager : MonoBehaviour
 		
 		while (true)
 		{
-			yield return StartCoroutine(RealTimeCoroutine());
-			yield return null;
-			yield return StartCoroutine(TurnBasedCoroutine());
+			if (Flow.IsCombat)
+				yield return StartCoroutine(TurnBasedCoroutine());
+			else
+				yield return StartCoroutine(RealTimeCoroutine());
 			yield return null; // safety for loop
 		}
 	}
@@ -403,7 +402,7 @@ public class GameTurnManager : MonoBehaviour
 		
 		currentTurn = 0;
 		
-		while (turnBasedMode)
+		while (Flow.IsCombat)
 		{
 			if (currentTurn == 0) // it is the first turn
 			{
@@ -442,7 +441,7 @@ public class GameTurnManager : MonoBehaviour
 				
 				while (IsPlayerTurn())
 				{
-					if (turnBasedMode && ShouldExitTurnBased())
+					if (Flow.IsCombat && ShouldExitTurnBased())
 					{
 						SetTurnMode(false, playerTurn);
 						if(debugMode > 0) Debug.Log(this + " Switch To RealTime");
@@ -536,7 +535,7 @@ public class GameTurnManager : MonoBehaviour
 			yield return new WaitForSeconds(realTimeTicks);
 			yield return YieldRoutines();
 
-			if (!turnBasedMode && (leaveTurnBased || IsAnyEnemyAroundCheck()))
+			if (!Flow.IsCombat && (leaveTurnBased || IsAnyEnemyAroundCheck()))
 			{
 				SetTurnMode(true, playerTurn);
 				if(debugMode > 0) Debug.Log(this + " Switch Turn Based Mode");
@@ -544,7 +543,7 @@ public class GameTurnManager : MonoBehaviour
 			
 			yield return WaitNavigationDirty();
 			
-		} while (!turnBasedMode);
+		} while (!Flow.IsCombat);
 	}
 	
 	private Coroutine YieldRoutines() => StartCoroutine(WaitRoutines());
