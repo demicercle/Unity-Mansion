@@ -5,11 +5,18 @@ using UnityEngine;
 [RequireComponent(typeof(Renderer))]
 public class RoofRenderer : MonoBehaviour
 {
+	public static int debugMode { get; set; }
+	public static List<RoofRenderer> allInstances = new List<RoofRenderer>();
+
 	[SerializeField] private float tweenSpeed = 3.14f;
 	[SerializeField] private List<RoofRenderer> linkedRoofs =  new List<RoofRenderer>();
 	
 	private new Renderer renderer;
 	
+	public float CurrentBlend => _currentBlend;
+	public float TargetBlend => _targetBlend;
+	public Material SharedMaterial => _material;
+
 	public void SetBlend(bool visible)
 	{
 		_targetBlend = visible ? 1.0f : 0.0f;
@@ -24,13 +31,33 @@ public class RoofRenderer : MonoBehaviour
 	private float _currentBlend, _targetBlend;
 	private Material _material;
 	private Color _defaultColor;
+	private string _colorProperty = "_Color";
+
+	private void OnEnable()
+	{
+		if (!allInstances.Contains(this)) allInstances.Add(this);
+	}
+
+	private void OnDisable() => allInstances.Remove(this);
 
 	private void Awake()
 	{
 		renderer = GetComponent<Renderer>();
 		_material = Instantiate(renderer.sharedMaterial);
 		renderer.sharedMaterial = _material;
-		_defaultColor = _material.GetColor("_Color");
+		
+		// force le mode transparence (Fade) pour que l'alpha soit pris en compte,
+		// quel que soit le matériau d'origine (opaque ou non) ; fallback _BaseColor si URP
+		_colorProperty = _material.HasProperty("_Color") ? "_Color" : "_BaseColor";
+		_material.SetFloat("_Mode", 3f);
+		_material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+		_material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+		_material.SetInt("_ZWrite", 0);
+		_material.EnableKeyword("_ALPHABLEND_ON");
+		_material.renderQueue = 3000; // queue Transparent
+		
+		_defaultColor = _material.GetColor(_colorProperty);
+		if (debugMode > 0) Debug.Log(this + " Awake mat=" + _material.name + " shader=" + _material.shader.name + " colorProp=" + _colorProperty + " layer=" + gameObject.layer);
 	}
 
 	private void Start()
@@ -41,6 +68,6 @@ public class RoofRenderer : MonoBehaviour
 	private void LateUpdate()
 	{
 		_currentBlend = Mathf.MoveTowards(_currentBlend, _targetBlend, Time.unscaledDeltaTime * tweenSpeed);
-		_material.SetColor("_Color", Utils.ColorAlpha(_defaultColor, _currentBlend));
+		_material.SetColor(_colorProperty, Utils.ColorAlpha(_defaultColor, _currentBlend));
 	}
 }

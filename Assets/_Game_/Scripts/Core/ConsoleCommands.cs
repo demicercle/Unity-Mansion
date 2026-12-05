@@ -426,6 +426,25 @@ public class ConsoleCommands : MonoBehaviour
 		Debug.Log("debug_nav=" + (NavmeshRebuilder.debugMode = value));
 	}
 	
+	[ConsoleMethod("debug_roofs", "0/1: log des SphereCast du CameraTrigger ; liste toujours les RoofRenderer (layer, blend, mat, collider)")]
+	public static void _DebugRoofs(int value)
+	{
+		CameraTrigger.debugMode = value;
+		RoofRenderer.debugMode = Mathf.Max(value, RoofRenderer.debugMode);
+		var sb = "debug_roofs=" + value + " | " + RoofRenderer.allInstances.Count + " RoofRenderer :";
+		foreach (var r in RoofRenderer.allInstances)
+		{
+			if (!r) continue;
+			sb += "\n> " + r.name
+				+ " layer=" + r.gameObject.layer + " (18=Roof attendu)"
+				+ " blend=" + r.CurrentBlend.ToString("N2") + "->" + r.TargetBlend.ToString("N2")
+				+ " mat=" + (r.SharedMaterial ? r.SharedMaterial.name + "/" + r.SharedMaterial.shader.name : "null")
+				+ " collider=" + (r.GetComponent<Collider>() ? "oui" : "NON")
+				+ " actif=" + r.isActiveAndEnabled;
+		}
+		Debug.Log(sb);
+	}
+	
 	#endregion
 
 	public TextAsset batchCommands;
