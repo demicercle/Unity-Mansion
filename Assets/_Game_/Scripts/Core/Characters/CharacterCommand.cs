@@ -17,6 +17,10 @@ public abstract class CharacterCommand
 	public virtual bool ReplaceCurrent => true;
 
 	public abstract IEnumerator CreateRoutine(CharacterRoutines routines);
+
+	/// <summary>Crée l'état exécuté par la FSM. Par défaut : LegacyRoutineState (routine historique).</summary>
+	public virtual CharacterState CreateState(CharacterStateMachine fsm) =>
+		new LegacyRoutineState(CommandName, () => CreateRoutine(fsm.Routines));
 }
 
 public class MoveAndAttackCommand : CharacterCommand
@@ -76,6 +80,7 @@ public class MoveToDestinationCommand : CharacterCommand
 		this.raycastForDestructible = raycastForDestructible;
 	}
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterMoved(destination, reachDistance, raycastForDestructible, false);
+	public override CharacterState CreateState(CharacterStateMachine fsm) => new MoveState(destination, reachDistance, raycastForDestructible);
 }
 
 public class MoveToWaypointCommand : CharacterCommand
@@ -91,6 +96,7 @@ public class UseActionCommand : CharacterCommand
 	public readonly CharacterAction action;
 	public UseActionCommand(CharacterAction action) { this.action = action; }
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitAction(action);
+	public override CharacterState CreateState(CharacterStateMachine fsm) => new UseActionState(action);
 }
 
 public class LookCommand : CharacterCommand
@@ -98,6 +104,7 @@ public class LookCommand : CharacterCommand
 	public readonly Vector3 position;
 	public LookCommand(Vector3 position) { this.position = position; }
 	public override IEnumerator CreateRoutine(CharacterRoutines r) => r.WaitCharacterLookPosition(position);
+	public override CharacterState CreateState(CharacterStateMachine fsm) => new LookState(position);
 }
 
 public class TalkCommand : CharacterCommand

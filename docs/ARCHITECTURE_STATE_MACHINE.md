@@ -185,3 +185,15 @@ sur le déroulement des actions, seulement sur **qui peut agir et à quel coût*
   `activeInstances` ; `Talk`/`UseItemOn`/`UseItemAt` restent « fire and forget » (`ReplaceCurrent=false`).
 - Les routines historiques passent en `internal` (appelées par les commandes) ; `StartNewRoutine`/
   `_WaitComplete` supprimés. Les classes d'état (`CharacterState`) arrivent à l'étape 2.
+
+## 7. Étape 2 commencée (états réels) — commit voir branche
+
+- `CharacterState` (base : `Enter/Run/Exit`, `Name`, `IsRunning`, accès `fsm`/`routines`/`self`) +
+  `LegacyRoutineState` (encapsule une routine historique tant qu'elle n'est pas migrée).
+- `CharacterStateMachine` : `CurrentState` (champ `currentStateName` sérialisé pour l'inspecteur),
+  `Assign(cmd)` → `cmd.CreateState(this)` → `RunState` (Enter → Run → Exit, tracking `activeInstances` inchangé).
+- `CharacterCommand.CreateState(fsm)` par défaut = `LegacyRoutineState` → **toutes les commandes non migrées gardent leur comportement exact**.
+- Premières migrations réelles : `MoveState` (port de `WaitCharacterMoved`), `LookState`, `UseActionState` ;
+  `MoveToDestinationCommand`/`LookCommand`/`UseActionCommand` les utilisent via `CreateState`.
+- Accès ouverts dans `CharacterRoutines` : consts en `internal`, `Self`, `debugTimeout`, `WaitCharacterRaycastForDestructible`.
+- Reste à migrer (étape 2 suite) : Attack/Shoot, Interact, UseItem, Talk, Give/Drop, Reload, Follow, MoveToWaypoint.

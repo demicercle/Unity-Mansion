@@ -9,11 +9,11 @@ using EventType = CharacterAnimation.EventType;
 
 public class CharacterRoutines : MonoBehaviour
 {
-	private const float SearchPathTimeout = 8.0f;
-	private const float DefaultWaitSeconds = 1.0f;
-	private const float MinDeltaToMove = 0.01f;
-	private const float MinGiveDistance = 0.15f;
-	private const float PatrolSpeedScale = 0.45f;
+	internal const float SearchPathTimeout = 8.0f;
+	internal const float DefaultWaitSeconds = 1.0f;
+	internal const float MinDeltaToMove = 0.01f;
+	internal const float MinGiveDistance = 0.15f;
+	internal const float PatrolSpeedScale = 0.45f;
 	
 	public static int debugMode { get; set; }
 	public static List<CharacterRoutines> activeInstances = new List<CharacterRoutines>();
@@ -224,6 +224,8 @@ public class CharacterRoutines : MonoBehaviour
 
 	private CharacterEntity _selfCharacter;
 	private CharacterStateMachine fsm;
+
+	internal CharacterEntity Self => _selfCharacter;
 
 	private void OnEnable()
 	{
@@ -650,7 +652,7 @@ public class CharacterRoutines : MonoBehaviour
 		onComplete?.Invoke();
 	}
 
-	private IEnumerator WaitCharacterRaycastForDestructible()
+	internal IEnumerator WaitCharacterRaycastForDestructible()
 	{
 		var agent = _selfCharacter.GetAgent();
 		
@@ -1170,7 +1172,7 @@ public class CharacterRoutines : MonoBehaviour
 	}
 	#endregion
 
-	private float debugTimeout = 0;
+	internal float debugTimeout = 0;
 	private string debugString = "";
 	private void OnGUI()
 	{

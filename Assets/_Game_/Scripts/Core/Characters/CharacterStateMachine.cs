@@ -3,24 +3,27 @@ using System.Threading.Tasks;
 using UnityEngine;
 
 /// <summary>
-/// State machine par personnage — étape 1 du remplacement de CharacterRoutines.
-/// Reçoit des <see cref="CharacterCommand"/> et les exécute à la place des Assign* directs.
+/// State machine par personnage — remplace progressivement CharacterRoutines.
+/// Reçoit des <see cref="CharacterCommand"/>, les convertit en <see cref="CharacterState"/>
+/// (les commandes non migrées passent par LegacyRoutineState) et exécute l'état courant.
 /// Sémantique identique à l'ancien code :
 ///  - commande "tracked" (ReplaceCurrent=true) : StopAll() puis exécution, le perso est
 ///    enregistré dans CharacterRoutines.activeInstances pendant l'exécution ;
 ///  - commande "fire and forget" (ReplaceCurrent=false, ex. Talk/UseItem) : lancée sans
-///    interrompre la commande en cours, comme AssignTalk/AssignUseItem* avant.
+///    interrompre l'état en cours, comme AssignTalk/AssignUseItem* avant.
 /// </summary>
 public class CharacterStateMachine : MonoBehaviour
 {
 	public static int debugMode { get; set; }
 
-	public CharacterCommand CurrentCommand { get; private set; }
+	public CharacterState CurrentState { get; private set; }
 	public bool IsBusy => owner && CharacterRoutines.activeInstances.Contains(owner);
 
-	[SerializeField] private string currentCommandName = ""; // visible dans l'inspecteur en play mode
+	[SerializeField] private string currentStateName = ""; // visible dans l'inspecteur en play mode
 
 	public event System.Action<CharacterCommand> onCommandStarted, onCommandStopped;
+
+	internal CharacterRoutines Routines => owner;
 
 	private CharacterRoutines owner;
 	private TaskCompletionSource<bool> idleTcs;
@@ -31,7 +34,7 @@ public class CharacterStateMachine : MonoBehaviour
 		if (!owner) Debug.LogError(this + " absolutely needs a CharacterRoutines!");
 	}
 
-	/// <summary>Envoie une commande à la FSM (remplace la commande en cours si cmd.ReplaceCurrent).</summary>
+	/// <summary>Envoie une commande à la FSM (remplace l'état en cours si cmd.ReplaceCurrent).</summary>
 	public void Assign(CharacterCommand cmd)
 	{
 		if (owner == null || cmd == null) return;
@@ -39,7 +42,9 @@ public class CharacterStateMachine : MonoBehaviour
 		if (cmd.ReplaceCurrent)
 		{
 			StopAll();
-			StartCoroutine(RunCommand(cmd));
+			var state = cmd.CreateState(this);
+			state.Enter(this);
+			StartCoroutine(RunState(cmd, state));
 			owner.NotifyStarted();
 		}
 		else
@@ -48,15 +53,19 @@ public class CharacterStateMachine : MonoBehaviour
 		}
 	}
 
-	/// <summary>Arrête la commande trackée en cours (équivalent de l'ancien StopAllRoutines).</summary>
+	/// <summary>Arrête l'état tracké en cours (équivalent de l'ancien StopAllRoutines).</summary>
 	public void StopAll()
 	{
 		if (owner && CharacterRoutines.activeInstances.Contains(owner))
 		{
 			StopAllCoroutines();
+			if (CurrentState != null)
+			{
+				CurrentState.Exit();
+				CurrentState = null;
+			}
 			CharacterRoutines.activeInstances.Remove(owner);
-			CurrentCommand = null;
-			currentCommandName = "";
+			currentStateName = "";
 			owner.NotifyStopped();
 			CompleteIdle();
 		}
@@ -70,24 +79,25 @@ public class CharacterStateMachine : MonoBehaviour
 		return idleTcs.Task;
 	}
 
-	private IEnumerator RunCommand(CharacterCommand cmd)
+	private IEnumerator RunState(CharacterCommand cmd, CharacterState state)
 	{
 		CharacterRoutines.activeInstances.Add(owner);
-		CurrentCommand = cmd;
-		currentCommandName = cmd.CommandName;
-		owner.SetDebugString(cmd.CommandName);
+		CurrentState = state;
+		currentStateName = state.Name;
+		owner.SetDebugString(state.Name);
 		onCommandStarted?.Invoke(cmd);
-		if (debugMode > 0) Debug.Log(this + " start command " + cmd.CommandName);
+		if (debugMode > 0) Debug.Log(this + " enter state " + state.Name);
 
-		yield return StartCoroutine(cmd.CreateRoutine(owner));
+		yield return StartCoroutine(state.Run());
 
+		state.Exit();
 		CharacterRoutines.activeInstances.Remove(owner);
-		CurrentCommand = null;
-		currentCommandName = "";
+		CurrentState = null;
+		currentStateName = "";
 		onCommandStopped?.Invoke(cmd);
 		owner.NotifyStopped();
 		owner.SetDebugString("");
-		if (debugMode > 0) Debug.Log(this + " command ended " + cmd.CommandName);
+		if (debugMode > 0) Debug.Log(this + " exit state " + state.Name);
 		CompleteIdle();
 	}
 
