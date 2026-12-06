@@ -98,7 +98,6 @@
     letter-spacing: 2px;
     white-space: nowrap;
   }
-  .circles .cap { color: #57516e; }
   .val { min-width: 2ch; text-align: center; font-weight: 700; }
   .row .cost { font-size: 0.8rem; color: var(--muted); min-width: 64px; text-align: right; }
   button {
@@ -201,7 +200,7 @@
   Cercles pleins ● = valeur atteinte, cercles vides ○ = reste à atteindre (max 5), valeur numérique affichée à droite.
   Les deux pools sont indépendants : 10 points pour les attributs, 15 points pour les compétences.
   Le coût d'une amélioration dépend de la valeur actuelle (cf. tableau ci-dessus) ; le bouton « + » est désactivé si les points restants sont insuffisants.
-  Le niveau maximum d'une compétence est déterminé par son attribut associé : les cercles situés au-delà de ce plafond sont grisés.
+  Les compétences ne sont pas limitées par un attribut : l'attribut utilisé sera précisé au moment du test.
 </footer>
 
 <script>
@@ -222,18 +221,18 @@
   ];
 
   var SKILLS = [
-    { id: "Armes de mêlée",   attr: "Strong",  desc: "poignard, batte de baseball, katana…" },
-    { id: "Armes de poing",   attr: "Swift",   desc: "pistolet…" },
-    { id: "Armes d'épaule",   attr: "Swift",   desc: "carabine, fusil de chasse…" },
-    { id: "Discrétion",       attr: "Swift",   desc: "furtivité" },
-    { id: "Esquive",          attr: "Swift",   desc: "esquiver une attaque au corps à corps" },
-    { id: "Mécanique",        attr: "Swift",   desc: "crochetage, désamorçage" },
-    { id: "Médecine",         attr: "Smart",   desc: "utiliser un medkit ou autre objet de soin" },
-    { id: "Eloquence",        attr: "Smart",   desc: "(special, contextuel)" },
-    { id: "Connaissances",    attr: "Smart",   desc: "(special, contextuel)" },
-    { id: "Armes lourdes",    attr: "Solid",   desc: "fusil à pompe, lance-roquettes…" },
-    { id: "Perception",       attr: "Special", desc: "détection d'éléments cachés" },
-    { id: "Esotérisme",       attr: "Special", desc: "objets magiques, sorcellerie" }
+    { id: "Armes de mêlée",   desc: "poignard, batte de baseball, katana…" },
+    { id: "Armes de poing",   desc: "pistolet…" },
+    { id: "Armes d'épaule",   desc: "carabine, fusil de chasse…" },
+    { id: "Discrétion",       desc: "furtivité" },
+    { id: "Esquive",          desc: "esquiver une attaque au corps à corps" },
+    { id: "Mécanique",        desc: "crochetage, désamorçage" },
+    { id: "Médecine",         desc: "utiliser un medkit ou autre objet de soin" },
+    { id: "Eloquence",        desc: "(special, contextuel)" },
+    { id: "Connaissances",    desc: "(special, contextuel)" },
+    { id: "Armes lourdes",    desc: "fusil à pompe, lance-roquettes…" },
+    { id: "Perception",       desc: "détection d'éléments cachés" },
+    { id: "Esotérisme",       desc: "objets magiques, sorcellerie" }
   ];
 
   var state = {
@@ -259,16 +258,6 @@
     var f = Math.max(0, v);
     var out = "";
     for (var i = 0; i < MAX; i++) { out += i < f ? FILLED : EMPTY; }
-    return out;
-  }
-  function skillCircles(v, cap) {
-    var f = Math.max(0, v);
-    var out = "";
-    for (var i = 0; i < MAX; i++) {
-      if (i < f) { out += FILLED; }
-      else if (i < cap) { out += EMPTY; }
-      else { out += '<span class="cap">' + EMPTY + "</span>"; }
-    }
     return out;
   }
 
@@ -311,19 +300,18 @@
     host.innerHTML = "";
     SKILLS.forEach(function (s) {
       var v = state.skills[s.id];
-      var max = Math.min(MAX, state.attributes[s.attr]);
       var nc = nextCost(v);
       var row = document.createElement("div");
       row.className = "row";
       row.innerHTML =
-        '<div class="info"><strong>' + s.id + '</strong><span class="attr-tag">' + s.attr + "</span><em>" + s.desc + "</em></div>" +
+        '<div class="info"><strong>' + s.id + "</strong><em>" + s.desc + "</em></div>" +
         '<div class="ctrl">' +
           '<button data-kind="skill" data-id="' + s.id + '" data-d="-1"' + (v <= MIN ? " disabled" : "") + ">−</button>" +
-          '<span class="circles">' + skillCircles(v, max) + '</span>' +
+          '<span class="circles">' + circles(v) + '</span>' +
           '<span class="val">' + v + "</span>" +
-          '<button data-kind="skill" data-id="' + s.id + '" data-d="1"' + (v >= max || nc > remaining ? " disabled" : "") + ">+</button>" +
+          '<button data-kind="skill" data-id="' + s.id + '" data-d="1"' + (v >= MAX || nc > remaining ? " disabled" : "") + ">+</button>" +
         "</div>" +
-        '<div class="cost">' + (v >= max ? "max" : "prochain : " + nc) + "</div>";
+        '<div class="cost">' + (v >= MAX ? "max" : "prochain : " + nc) + "</div>";
       host.appendChild(row);
     });
   }
@@ -340,20 +328,13 @@
     if (next < MIN || next > MAX) return;
     if (attrSpent() - costToReach(old) + costToReach(next) > ATTR_BUDGET) return;
     state.attributes[id] = next;
-    SKILLS.forEach(function (s) {
-      if (s.attr === id && state.skills[s.id] > next) {
-        state.skills[s.id] = next;
-      }
-    });
     render();
   }
 
   function changeSkill(id, d) {
-    var skill = SKILLS.filter(function (s) { return s.id === id; })[0];
     var old = state.skills[id];
     var next = old + d;
-    var max = Math.min(MAX, state.attributes[skill.attr]);
-    if (next < MIN || next > max) return;
+    if (next < MIN || next > MAX) return;
     if (skillSpent() - costToReach(old) + costToReach(next) > SKILL_BUDGET) return;
     state.skills[id] = next;
     render();
@@ -417,10 +398,6 @@
       var s = SKILLS[i];
       if (!isInt(skills[s.id]) || skills[s.id] < MIN || skills[s.id] > MAX) {
         ioMsg("Compétence invalide : " + s.id, true);
-        return;
-      }
-      if (skills[s.id] > newAttr[s.attr]) {
-        ioMsg(s.id + " dépasse son attribut associé (" + s.attr + " = " + newAttr[s.attr] + ").", true);
         return;
       }
       newSkill[s.id] = skills[s.id];
