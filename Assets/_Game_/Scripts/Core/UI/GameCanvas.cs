@@ -207,6 +207,12 @@ public class GameCanvas : MonoBehaviour
 	{
 		UpdateSelectables(); // TODO with events
 
+		if (gameInput.CharacterSheetKeyPressedThisFrame()
+		    && CharacterSelection.TryGetSelectedCharacter(out var sheetCharacter) && sheetCharacter)
+		{
+			ShowCharacterSheet(sheetCharacter.GetPartyIndex());
+		}
+
 		currentDraggedItem = gameInput.GetDraggedItem();
 		if (!currentDraggedItem) currentDraggedItem = gameInput.GetItemToUse();
 		itemCursorImage.gameObject.SetActive(currentDraggedItem);

@@ -1172,6 +1172,12 @@ public class GameInput : MonoBehaviour
 
 	public bool EscapePressedThisFrame() => inputSystem.Player.Escape.WasPressedThisFrame();
 
+	public bool CharacterSheetKeyPressedThisFrame()
+	{
+		var keyboard = UnityEngine.InputSystem.Keyboard.current;
+		return keyboard != null && keyboard.cKey.wasPressedThisFrame;
+	}
+
 	public void OnClickPortrait(int partyIndex)
 	{
 		if (itemToUse && selectedCharacter)

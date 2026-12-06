@@ -13,13 +13,13 @@ public class CharacterSheet : MonoBehaviour
 
 	private void Awake()
 	{
-		attPanel = transform.Find("AttPanel");
-		skillPanel = transform.Find("SkillPanel");
-		statsPanel = transform.Find("StatsPanel");
-		var title = transform.Find("Label");
+		attPanel = FindDeep(transform, "AttPanel");
+		skillPanel = FindDeep(transform, "SkillPanel");
+		statsPanel = FindDeep(transform, "StatsPanel");
+		var title = FindDeep(transform, "Label");
 		if (title) titleLabel = title.GetComponent<TMP_Text>();
 
-		var closeBtn = transform.Find("CloseBtn");
+		var closeBtn = FindDeep(transform, "CloseBtn");
 		if (closeBtn)
 		{
 			var button = closeBtn.GetComponent<Button>();
@@ -29,11 +29,30 @@ public class CharacterSheet : MonoBehaviour
 		gameObject.SetActive(false);
 	}
 
+	private void OnEnable()
+	{
+		CharacterSelection.selectionChanged += OnSelectionChanged;
+	}
+
+	private void OnDisable()
+	{
+		CharacterSelection.selectionChanged -= OnSelectionChanged;
+	}
+
 	private void Update()
 	{
 		if (gameObject.activeSelf && GameInput.Instance.EscapePressedThisFrame())
 		{
 			Hide();
+		}
+	}
+
+	private void OnSelectionChanged()
+	{
+		if (!gameObject.activeSelf) return;
+		if (CharacterSelection.TryGetSelectedCharacter(out var selected) && selected)
+		{
+			Show(selected);
 		}
 	}
 
@@ -109,9 +128,20 @@ public class CharacterSheet : MonoBehaviour
 		}
 	}
 
+	private static Transform FindDeep(Transform parent, string name)
+	{
+		foreach (Transform child in parent)
+		{
+			if (child.name == name) return child;
+			var found = FindDeep(child, name);
+			if (found) return found;
+		}
+		return null;
+	}
+
 	private static TMP_Text FindText(Transform row, string childName)
 	{
-		var child = row.Find(childName);
+		var child = FindDeep(row, childName);
 		return child ? child.GetComponent<TMP_Text>() : null;
 	}
 
