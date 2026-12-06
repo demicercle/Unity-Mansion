@@ -98,6 +98,7 @@
     letter-spacing: 2px;
     white-space: nowrap;
   }
+  .circles .cap { color: #57516e; }
   .val { min-width: 2ch; text-align: center; font-weight: 700; }
   .row .cost { font-size: 0.8rem; color: var(--muted); min-width: 64px; text-align: right; }
   button {
@@ -173,7 +174,7 @@
   Cercles pleins ● = valeur atteinte, cercles vides ○ = reste à atteindre (max 5), valeur numérique affichée à droite.
   Les deux pools sont indépendants : 10 points pour les attributs, 15 points pour les compétences.
   Le coût d'une amélioration dépend de la valeur actuelle (cf. tableau ci-dessus) ; le bouton « + » est désactivé si les points restants sont insuffisants.
-  Le niveau maximum d'une compétence est déterminé par son attribut associé.
+  Le niveau maximum d'une compétence est déterminé par son attribut associé : les cercles situés au-delà de ce plafond sont grisés.
 </footer>
 
 <script>
@@ -233,6 +234,16 @@
     for (var i = 0; i < MAX; i++) { out += i < f ? FILLED : EMPTY; }
     return out;
   }
+  function skillCircles(v, cap) {
+    var f = Math.max(0, v);
+    var out = "";
+    for (var i = 0; i < MAX; i++) {
+      if (i < f) { out += FILLED; }
+      else if (i < cap) { out += EMPTY; }
+      else { out += '<span class="cap">' + EMPTY + "</span>"; }
+    }
+    return out;
+  }
 
   function renderPoints() {
     var aRem = ATTR_BUDGET - attrSpent();
@@ -281,7 +292,7 @@
         '<div class="info"><strong>' + s.id + '</strong><span class="attr-tag">' + s.attr + "</span><em>" + s.desc + "</em></div>" +
         '<div class="ctrl">' +
           '<button data-kind="skill" data-id="' + s.id + '" data-d="-1"' + (v <= MIN ? " disabled" : "") + ">−</button>" +
-          '<span class="circles">' + circles(v) + '</span>' +
+          '<span class="circles">' + skillCircles(v, max) + '</span>' +
           '<span class="val">' + v + "</span>" +
           '<button data-kind="skill" data-id="' + s.id + '" data-d="1"' + (v >= max || nc > remaining ? " disabled" : "") + ">+</button>" +
         "</div>" +
