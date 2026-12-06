@@ -26,7 +26,8 @@ public class PropComponent : MonoBehaviour
 	
 	[Header("Trigger")]
 	[SerializeField] private bool onlyOnce;
-	//[SerializeField] private bool rebuildNavigation;  // TODO component NavMeshRebuilder
+	[SerializeField] private bool disableTurnBased;
+	[SerializeField] private bool rebuildNavigation; // prop qui modifie le navmesh à l'interaction (les portes le font de toute façon via IsDoor())
 	[Min(0f)][SerializeField] private float autoTriggerDelay;
 	[SerializeField] private string animatorTrigger;
 	[SerializeField] private float triggerDelay = 0.0f; // TODO use anim events
@@ -47,8 +48,8 @@ public class PropComponent : MonoBehaviour
 	}
 
 	public bool IsDoor() => CompareTag(Tags.TagDoor);
-	
-	
+
+	public bool AllowTurnBase() => !disableTurnBased;
 	
 	public bool AnimFinished() => animFinished;
 	
@@ -62,8 +63,23 @@ public class PropComponent : MonoBehaviour
 	
 	public void SetInteractionCount(int newCount)
 	{
-		interactionCount = newCount;
-		TriggerAnimators(interactionCount % 2 != 0);
+		if(debugMode > 0) Debug.Log(this + " SetInteractionCount " + newCount);
+		
+		while (interactionCount < newCount)
+		{
+			interactionCount++;
+		
+			TriggerAnimators(true);
+		
+			animFinished = false;
+			Invoke("OnAnimFinished", Mathf.Max(animDuration, 0.1f));
+		
+			onInteracted?.Invoke();
+			_interacted?.Invoke(); //TODO in Unity
+		}
+			
+		if(interactionCount > 0 && TryGetComponent(out Inventory inventory) && inventory.DestroyIfEmpty())
+			inventory.ClearInventory(true);
 		
 		if (onlyOnce && interactionCount > 0)
 		{
@@ -103,7 +119,18 @@ public class PropComponent : MonoBehaviour
 
 		if (TryGetComponent(out Inventory selfInventory) && characterInstigator.TryGetComponent(out Inventory otherInventory))
 		{
-			selfInventory.TransfertTo(otherInventory);
+			if (!selfInventory.TransfertTo(otherInventory)) // pickup item
+			{
+				characterInstigator.FloatingText(LanguageSettings.Main.Full);
+			}
+		}
+
+		if (TryGetComponent(out LevelTransition levelTransition))
+		{
+			if (!levelTransition.TryTravel()) // travel
+			{
+				characterInstigator.FloatingText_Cant();
+			}
 		}
 		
 		onInteracted?.Invoke();
@@ -115,8 +142,8 @@ public class PropComponent : MonoBehaviour
 			SetDisabled(true);
 		}
 		
-	//	if(rebuildNavigation) 
-	//		GameTurnManager.Instance.SetNavigationDirty();
+		if (IsDoor() || rebuildNavigation)
+			NavmeshRebuilder.SetNavigationDirty(); // ouverture/casse : le passage redevient walkable au prochain rescan
 	}
 	
 	public CharacterAction GetInteractAction() => consumeAction;
@@ -139,8 +166,8 @@ public class PropComponent : MonoBehaviour
 		
 		animFinished = true;
 
-	//	if(rebuildNavigation) 
-	//		GameTurnManager.Instance.SetNavigationDirty();
+		if (IsDoor() || rebuildNavigation)
+			NavmeshRebuilder.SetNavigationDirty(); // ouverture/casse : le passage redevient walkable au prochain rescan
 	}
 	
 	private void SetDisabled(bool value)
@@ -176,8 +203,8 @@ public class PropComponent : MonoBehaviour
 
 	private IEnumerator Start()
 	{
-	//	if(rebuildNavigation) 
-	//		GameTurnManager.Instance.SetNavigationDirty();
+		if (IsDoor() || rebuildNavigation)
+			NavmeshRebuilder.SetNavigationDirty(); // ouverture/casse : le passage redevient walkable au prochain rescan
 
 		if (autoTriggerDelay > 0f)
 		{

@@ -41,7 +41,7 @@ public class StartScene : MonoBehaviour
 	{
 		if (GameSave.Current.LoadFromFile())
 		{
-			GameSave.Current.MarkAsLoad();
+			GameTurnManager.LevelIndex = GameSave.Current.GetCurrentLevel();
 			sceneLoader.LoadNow();
 		}
 		else

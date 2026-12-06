@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -97,6 +99,9 @@ public class GameCanvas : MonoBehaviour
 		if (instance) Debug.LogError(this + " duplicated!");
 		instance = this;
 		
+		for(int i = 0; i < portraits.Length; i++)
+			portraits[i].gameObject.SetActive(false);
+		
 		canvasScaler = GetComponent<CanvasScaler>();
 		
 		floatingText.gameObject.SetActive(false);
@@ -168,15 +173,18 @@ public class GameCanvas : MonoBehaviour
 		}
 	}
 
-	private void Start()
+	private IEnumerator Start()
 	{
+		do yield return null;
+		while (GameTurnManager.Instance.IsLoading());
+		
 		UpdateSelectables();
 		
 		// event system checks
 		var selfEventSystem = GetComponentInChildren<EventSystem>();
 		if (selfEventSystem)
 		{
-			foreach (var otherEventSystem in FindObjectsByType<EventSystem>(default))
+			foreach (var otherEventSystem in FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
 			{
 				if (otherEventSystem != selfEventSystem)
 				{
@@ -216,14 +224,12 @@ public class GameCanvas : MonoBehaviour
 																	&& (selectedCharacter.IsEnemyTo(targetCharacter) 
 																	    || (selectedCharacter.IsAiming() && selectedCharacter.WillHit(targetCharacter.gameObject))))
 			{
-				cursorText.transform.position = gameInput.GetMousePosition();
-				cursorText.raycastTarget = false;
 				calculatedHitChance = 20 - Mathf.Clamp(selectedCharacter.CalculateHitChance(targetCharacter), 1, 20);
 				willHit = (DicePool.LastResult > 1 && calculatedHitChance < DicePool.LastResult) || DicePool.LastResult >= 20;
 				hitBlocked = selectedCharacter.IsUsingRangeWeapon() && !selectedCharacter.LOSCheck(targetCharacter);
 				
 				cursorText.text = "<size=14><b>" + targetCharacter.GetDisplayName() + "</b></size>\n";
-				cursorText.text += StringUtils.Greyscale("<size=9>(" + targetCharacter.GetHealthDescription() + ")</size>\n", targetCharacter.GetDamageProgress());
+				cursorText.text += StringUtils.Greyscale("<size=9>(" + targetCharacter.GetHealthDescription() + ")</size>\n", Mathf.Lerp(0.2f, 0.8f, targetCharacter.GetDamageProgress()));
 
 				//cursorText.text += "<size=11>";
 				if (displayHitChance)
@@ -241,7 +247,7 @@ public class GameCanvas : MonoBehaviour
 				{
 					if (!hitBlocked && displayRangeMod)
 					{
-						rangeMod = selectedCharacter.GetHitChanceModifiedByRange(selectedCharacter.GetDistanceTo(targetCharacter.GetPosition()), targetCharacter.GetRadius());
+						rangeMod = selectedCharacter.GetHitChanceModifiedByRange(targetCharacter);
 						if(rangeMod > selectedCharacter.GetHitChance()) cursorText.text += StringUtils.Colorize("\nRange +" + Mathf.Abs(rangeMod - selectedCharacter.GetHitChance()), hitColor);
 						if(rangeMod < selectedCharacter.GetHitChance()) cursorText.text += StringUtils.Colorize("\nRange -" + Mathf.Abs(rangeMod - selectedCharacter.GetHitChance()), missColor);
 					}
@@ -264,6 +270,21 @@ public class GameCanvas : MonoBehaviour
 				
 				cursorText.gameObject.SetActive(true);
 			}
+		}
+
+		if (GameInput.Instance.TryGetMouseOver(out PropComponent overProp) && overProp.TryGetComponent(out Inventory overInventory) && overInventory.IsLoot())
+		{
+			if (overInventory.TryGetItem(0, out var itemData))
+			{
+				cursorText.gameObject.SetActive(true);
+				cursorText.text = StringUtils.Bold(itemData.GetDisplayName());
+			}
+		}
+
+		if (cursorText.gameObject.activeSelf)
+		{
+			cursorText.transform.position = gameInput.GetMousePosition();
+			cursorText.raycastTarget = false;
 		}
 	}
 
@@ -374,4 +395,18 @@ public class GameCanvas : MonoBehaviour
 		inventoryPanel.AssignInventory(null);
 	}
 	#endregion
+
+	private void OnGUI()
+	{
+		if (CharacterEntity.debugStats > 0 && selectedCharacter&& targetCharacter)
+		{
+			var debugString = "";
+			debugString += "hitChance Raw " + selectedCharacter.GetHitChance();
+			debugString += "\nhitChance Range " + selectedCharacter.GetHitChanceModifiedByRange(targetCharacter);
+			debugString += "\nhitChance Height " + selectedCharacter.GetHitChanceHeightModifier(targetCharacter);
+			debugString += "\nhitChance = " + selectedCharacter.CalculateHitChance(targetCharacter);
+			
+			Utils.DrawWorldGUI(targetCharacter.GetPosition(), debugString);
+		}
+	}
 }

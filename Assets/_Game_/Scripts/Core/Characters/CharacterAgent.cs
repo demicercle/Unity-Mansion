@@ -40,6 +40,10 @@ public class CharacterAgent : MonoBehaviour
 
 	public float GetHeight() => height;
 
+	public void SetSpeed(float speed01)
+	{
+		aiPath.maxSpeed = Mathf.Clamp01(speed01) * GetMaxSpeed();
+	}
 	
 	public void Teleport(Vector3 newPos, bool stopMovement = true)
 	{
@@ -64,7 +68,7 @@ public class CharacterAgent : MonoBehaviour
 			return;
 		
 		isObstacle = value;
-		if (debugMode > 0) Debug.Log(this + " SetObstacle " + isObstacle);
+		if (debugMode > 1) Debug.Log(this + " SetObstacle " + isObstacle);
 		
 		if (aiPath.TryGetComponent(out GraphUpdateScene graphUpdate) )
 		{
@@ -122,13 +126,16 @@ public class CharacterAgent : MonoBehaviour
 
 	public void StartMove()
 	{
+		if (IsMoving())
+			return;
+		
 		if(debugMode > 0) Debug.Log(this + " StartMove");
-		SetObstacle(false);
 		aiPath.updatePosition = aiPath.updateRotation = true;
 		aiPath.simulateMovement = true;
 		aiPath.maxSpeed = moveSpeed * (GameTurnManager.Instance.IsTurnBasedMode() ? turnBasedVelocityScale : 1.0f);
 		aiPath.isStopped = false;
 		aiPath.canSearch = true;
+		UpdateObstacle();
 	}
 
 	public void StopMovement(bool clamp = false)
@@ -146,21 +153,25 @@ public class CharacterAgent : MonoBehaviour
 	private void UpdateObstacle()
 	{
 		SetObstacle( GameTurnManager.Instance.IsTurnBasedMode()
-						&& !GameTurnManager.Instance.IsCurrentCharacter(_selfCharacter) 
-						&& _selfCharacter.IsCharacterRevealed() 
-						&& !_selfCharacter.IsMoving() );
+		             && _selfCharacter.IsCharacterRevealed() 
+		             && !_selfCharacter.IsDead()
+		             && !_selfCharacter.IsSelected()
+		             && !_selfCharacter.IsMoving()
+		             && !GameTurnManager.Instance.IsCurrentCharacter(_selfCharacter)  );
 	}
 
-	public Coroutine AssignDestination(CharacterEntity character)
+	public Coroutine AssignDestination(CharacterEntity character, bool useAttackRange)
 	{
-		SetReachDistance(GetRadius() + character.GetRadius() + GetMinReachDistance());
+		var reachDistance = GetRadius() + character.GetRadius() + GetMinReachDistance();
+		if (useAttackRange)
+			reachDistance = Mathf.Max(reachDistance, _selfCharacter.GetAttackRange());
+		SetReachDistance(reachDistance);
 		return AssignDestination(character.GetPosition());
 	}
 	
 	public Coroutine AssignDestination(Vector3 hitPoint)
 	{
 		//if(debugMode > 1) Debug.Log(this + " Assign_new_Destination");
-		ClearPath();
 		StopFollow();
 		bestWaypoint = null;
 		StopAllCoroutines();
@@ -192,6 +203,9 @@ public class CharacterAgent : MonoBehaviour
 
 	public void AssignFollowTransform(Transform followTarget, float distance = 0f)
 	{
+		if (aiDestinationSetter.enabled && aiDestinationSetter.target == followTarget)
+			return;
+		
 		if (debugMode > 0) Debug.Log(this + " Assign followTarget=" + followTarget + " " + distance);
 		hasDestination = false;
 		aiDestinationSetter.enabled = followTarget;
@@ -202,6 +216,17 @@ public class CharacterAgent : MonoBehaviour
 			follows.enabled = aiDestinationSetter.enabled;
 		
 		if(followTarget) aiPath.endReachedDistance = Mathf.Max(distance, GetMinReachDistance());
+	}
+
+	public void StopFollow()
+	{
+		if (!aiDestinationSetter.enabled) return;
+		if(debugMode > 0) Debug.Log(this + " StopFollow " + aiDestinationSetter.target);
+		aiDestinationSetter.enabled = false;
+		aiDestinationSetter.target = null;
+		hasDestination = false;
+		follows.enabled = false;
+		aiPath.isStopped = true;
 	}
 
 	public void AssignWaypointDestination(Waypoint waypoint, float distance = 0f) =>
@@ -238,14 +263,6 @@ public class CharacterAgent : MonoBehaviour
 	public void SetFollowLeader(CharacterEntity leader)
 	{
 		follows.SetLeader(leader);
-	}
-
-	public void StopFollow()
-	{
-		aiDestinationSetter.enabled = false;
-		aiDestinationSetter.target = null;
-		hasDestination = false;
-		follows.enabled = false;
 	}
 
 	public void ClearDestination()
@@ -290,15 +307,16 @@ public class CharacterAgent : MonoBehaviour
 		else
 		{
 			aiPath.updatePosition = aiPath.updateRotation = false;
-			SetObstacle(false);
 			StopFollow();
 			ClearDestination();
 		}
+		
+		UpdateObstacle();
 	}
 	
 	public Vector3 velocity => aiPath.velocity;
 
-	public bool IsMoving() => !aiPath.isStopped;
+	public bool IsMoving() => !aiPath.isStopped && (hasDestination || IsFollowing());
 	   
 	public float GetMinReachDistance() => minReachDistance;
 
@@ -350,6 +368,8 @@ public class CharacterAgent : MonoBehaviour
 		moveTarget.gameObject.SetActive(false);
 		
 		SetAgentActive(false);
+
+		SetSpeed(1f);
 	}
 	
 	private void OnDestroy()
@@ -485,10 +505,11 @@ public class CharacterAgent : MonoBehaviour
 			aiPath.Teleport(newPosition);
 	}
 	
-	private bool IsFollowing() => aiDestinationSetter && aiDestinationSetter.target;
+	private bool IsFollowing() => aiDestinationSetter && aiDestinationSetter.enabled && aiDestinationSetter.target;
 	
 	private IEnumerator DoAssignDestination(Vector3 dest)
 	{
+		if(debugMode > 0) Debug.Log(this + " DoAssignDestination " + dest);
 		hasDestination = false;
 		
 		while (NavmeshRebuilder.IsNavigationDirty())
@@ -498,6 +519,7 @@ public class CharacterAgent : MonoBehaviour
 
 		aiPath.destination = dest;
 		aiPath.canSearch = true;
+		aiPath.isStopped = true;
 		aiPath.SearchPath();
 		
 		do
@@ -512,8 +534,9 @@ public class CharacterAgent : MonoBehaviour
 		//if (debugMode > 0) DebugDrawer.WireDisc(dest, aiPath.endReachedDistance, hasDestination ? Color.green : Color.yellow, 1.0f);
 	}
 
-	public void ClearPath()
+	private void ClearPath()
 	{
+		if (pathRenderers == null) return;
 		for (int i = 0; i < pathRenderers.Count; i++)
 		{
 			if (pathRenderers[i])
@@ -521,10 +544,26 @@ public class CharacterAgent : MonoBehaviour
 		}
 	}
 	
-	public void DrawPath()
+	private void DrawPath()
 	{
+		if (pathRenderers == null || pathRenderers.Count < 2)
+		{
+			ClearPath();
+			return;
+		}
+		
 		drawPath = lastVectorPath.ToArray();
 		pathRenderers[0].enabled = hasDestination;
+		
+		if (GameInput.Instance.TryGetMouseOver(out CharacterEntity otherCharacter) &&
+		    _selfCharacter.ShouldAttack(otherCharacter))
+		{
+			if (_selfCharacter.IsAtAttackRange(otherCharacter, true))
+			{
+				pathRenderers[0].enabled = false;
+			}
+		}
+		
 		if (pathRenderers[0].enabled) // draw path thin
 		{
 			pathRenderers[0].startColor = pathRenderers[0].endColor = ColorSettings.GetDisabledColor(_selfCharacter.GetCurrentFaction());
@@ -535,16 +574,10 @@ public class CharacterAgent : MonoBehaviour
 		}
 		
 		drawPath = lastVectorPath.ToArray();
-		pathRenderers[1].enabled = !IsMoving();
+		pathRenderers[1].enabled = pathRenderers[0].enabled && !IsMoving();
 		if (pathRenderers[1].enabled) // draw path thick
 		{
 			maxDrawLength = _selfCharacter.GetRemainingMovePoints();
-			if (_selfCharacter.IsSelected() && _selfCharacter.IsControllableByPlayer()
-			                                && GameInput.Instance.TryGetMouseOver<CharacterEntity>(out var mouseOverCharacter))
-			{
-				if(_selfCharacter.ShouldAttack(mouseOverCharacter))
-					maxDrawLength = Mathf.Min(maxDrawLength, drawPath.Length - _selfCharacter.GetAttackReachDistance(mouseOverCharacter));
-			}
 			drawPath = Utils.LimitPathTotalLength(drawPath, maxDrawLength);
 			pathRenderers[1].startColor = pathRenderers[1].endColor = ColorSettings.GetCharacterColor(_selfCharacter, true, true);
 			pathRenderers[1].positionCount = drawPath.Length;
@@ -595,6 +628,9 @@ public class CharacterAgent : MonoBehaviour
 		
 		UpdateMoveTarget(_selfCharacter.IsMoving());
 		UpdateObstacle();
+		
+		if (_gameTurnManager.IsTurnBasedMode())
+			StopFollow();
 
 		if (_selfCharacter.IsMoving() && _selfCharacter.TryGetAnimation(out var anim))
 		{
@@ -606,6 +642,16 @@ public class CharacterAgent : MonoBehaviour
 			{
 				aiPath.updatePosition = true;
 			}
+		}
+
+		if (!_selfCharacter.IsSelected() || _selfCharacter.IsActing() || _selfCharacter.IsMoving())
+		{
+			ClearPath();
+		}
+
+		else if (_selfCharacter.IsSelected() && _gameTurnManager.IsTurnBasedMode() && _gameTurnManager.IsPlayerTurn())
+		{
+			DrawPath();
 		}
 		
 		if (debugMode > 0)
@@ -621,11 +667,9 @@ public class CharacterAgent : MonoBehaviour
 			{
 				debugString += "path:" + lastVectorPath.Count + "\n";
 
-				
-				if(hasDestination)
-					debugString += NavUtils.NavDistance(aiPath.position, aiPath.destination).ToString("N2") 
-					               + ":" + aiPath.endReachedDistance.ToString("N2")
-					               + ":" + NavUtils.NavDistance(aiPath.endOfPath, aiPath.destination).ToString("N2");
+				debugString += aiPath.endReachedDistance.ToString("N2")
+				               + "/" + NavUtils.NavDistance(aiPath.position, aiPath.destination).ToString("N2");
+				//+ "/" + NavUtils.NavDistance(aiPath.endOfPath, aiPath.destination).ToString("N2");
 			}
 				
 			if (lastVectorPath.Count > 0) DebugDrawer.Path(lastVectorPath.ToArray(), false,Color.cyan);

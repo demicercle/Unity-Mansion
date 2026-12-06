@@ -1,29 +1,32 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 [RequireComponent(typeof(Collider))]
 public class FogCube : MonoBehaviour
 {
+	public static void UpdateAll() => activeCubes.ForEach(c => c.DelayedChanged());
+	
 	[SerializeField] private float raycastDistance = 0.5f;
-
 	[SerializeField] private Renderer[] planesRenderers = new Renderer[4]
 	{
 		null, null, null, null
 	};
 	
-	[SerializeField] private Vector3[] raycastDirections = new Vector3[4]
-	{
-		Vector3.forward,
-		Vector3.back,
-		Vector3.right,
-		Vector3.left
-	};
+	[SerializeField] private ParticleSystem fogParticles;
+	[SerializeField] private Vector3 fogBoxOffset = Vector3.zero;
+	[SerializeField] private float fogParticlesAmountScale = 0.75f;
 	
 	private static List<FogCube> activeCubes  = new List<FogCube>();
 	private new Collider collider;
-	
-	private Ray GetRay(int dirIndex) => new Ray(collider.bounds.center - raycastDirections[dirIndex] * raycastDistance * 0.5f + Vector3.Scale(collider.bounds.extents, raycastDirections[dirIndex]), raycastDirections[dirIndex]);
+
+	private Ray GetRay(int i)
+	{
+		return planesRenderers[i]
+			? new Ray(planesRenderers[i].transform.position + planesRenderers[i].transform.forward * raycastDistance * 0.5f, -planesRenderers[i].transform.forward)
+			: new Ray(transform.position, transform.forward);
+	}
 
 	private void Awake()
 	{
@@ -47,12 +50,28 @@ public class FogCube : MonoBehaviour
 		CancelInvoke("Changed");
 		Invoke("Changed", 0.1f);
 	}
+
+	[ContextMenu("Update Particles")]
+	private void UpdateParticles()
+	{
+		if (!fogParticles) return;
+		#if UNITY_EDITOR
+		if(!Application.isPlaying) UnityEditor.Undo.RecordObject(fogParticles, "Update Particles");
+		#endif
+		var shapeModule = fogParticles.shape;
+		shapeModule.scale = transform.localScale * 0.5f + fogBoxOffset;
+		fogParticles.transform.position = collider.bounds.center;
+		var emissionModule = fogParticles.emission;
+		emissionModule.rateOverTime = Mathf.RoundToInt(shapeModule.scale.x * shapeModule.scale.y * shapeModule.scale.z * fogParticlesAmountScale);
+		if(!Application.isPlaying) Utils.SetDirty(fogParticles);
+	}
 	
 	[ContextMenu("Changed")]
 	private void Changed()
 	{
+//		Debug.Log(this + " Changed");
 		if(!collider) collider = GetComponent<Collider>();
-		for (int i = 0; i < raycastDirections.Length; i++)
+		for (int i = 0; i < planesRenderers.Length; i++)
 		{
 			if (planesRenderers[i])
 			{
@@ -60,6 +79,8 @@ public class FogCube : MonoBehaviour
 				planesRenderers[i].enabled = !Physics.Raycast(ray, out var hit, raycastDistance, Layers.MaskFog);
 			}
 		}
+		
+		UpdateParticles();
 	}
 
 	#if UNITY_EDITOR
@@ -67,7 +88,8 @@ public class FogCube : MonoBehaviour
 	{
 		if(!collider) collider = GetComponent<Collider>();
 		Gizmos.color = Color.white;
-		for (int i = 0; i < raycastDirections.Length; i++)
+		Gizmos.DrawWireCube(collider.bounds.center, collider.bounds.size);
+		for (int i = 0; i < planesRenderers.Length; i++)
 		{
 			var ray = GetRay(i);
 			Gizmos.DrawLine(ray.origin, ray.GetPoint(raycastDistance) );

@@ -61,13 +61,14 @@ public class CharacterAnimation : MonoBehaviour
 	[SerializeField] private RPGAnimationHandler rpgAnimationHandler;
 	[SerializeField] [Min(0)] private float switchWeaponExtraTime = 0.5f;
 	[SerializeField] [Min(0)] private float waitToRelaxTime = 3.0f;
+	[SerializeField] [Min(0)] private float itemUsedTime = 1.2f;
 	[Space]
 	[SerializeField] private Parameters parameters;
 	[SerializeField] private List<EventType> eventTypes = new List<EventType>();
 	[Space] 
-	[SerializeField] private bool forceRunning = false;
+	//[SerializeField] private bool forceRunning = false;
 	[SerializeField] private float velocityScale = 1.0f;
-	[SerializeField] private float minMovePointsToRun = 0.1f;
+	//[SerializeField] private float minMovePointsToRun = 0.1f;
 	[SerializeField] private bool shouldSwitchWeaponWhenDamaged = true;
 	[SerializeField] private float reloadAnimDuration = 2.0f;
 	
@@ -143,7 +144,8 @@ public class CharacterAnimation : MonoBehaviour
 	private List<EventType> waitForEvents = new List<EventType>();
 	private Weapon weaponInHand = Weapon.Relax;
 	private bool hasSwitchOnTrigger, hasSwitchOffTrigger, isSwitchingWeapons;
-	private float lastTimeWeaponSwitched;
+	private float weaponSwitchTimer;
+	private float lastTimeUsedItem;
 	private WeaponRenderer[] weaponRenderers;
 	private float timeAiming;
 	private bool started;
@@ -170,9 +172,12 @@ public class CharacterAnimation : MonoBehaviour
 		
 		if(!rpgAnimationHandler) rpgAnimationHandler = GetComponent<RPGAnimationHandler>();
 		if(!rpgAnimationHandler) rpgAnimationHandler = GetComponentInChildren<RPGAnimationHandler>();
-		if (rpgAnimationHandler) rpgAnimationHandler.name = rpgAnimationHandler.name + " (" + name + ")";
+		//if (rpgAnimationHandler) rpgAnimationHandler.name = rpgAnimationHandler.name + " (" + name + ")";
 
 		weaponRenderers = GetComponentsInChildren<WeaponRenderer>();
+		
+		foreach(var wp in weaponRenderers)
+			wp.gameObject.SetActive(false);
 	}
 	
 	private void OnEnable()
@@ -250,77 +255,24 @@ public class CharacterAnimation : MonoBehaviour
 		hasDetectedEnemy = false;
 		weaponInHand = Weapon.Relax;
 		
-		TrySetFloat(parameters.velocityX, 0.0f);      
-		TrySetFloat(parameters.velocityZ, 0.0f);        
-		TrySetBool(parameters.moving, false);
+		if (!_selfCharacter.IsDead())
+		{
+			TrySetFloat(parameters.velocityX, 0.0f);      
+			TrySetFloat(parameters.velocityZ, 0.0f);        
+			TrySetBool(parameters.moving, false);
+		}
 		
 		StartCoroutine("WeaponSwitchCoroutine");
-	}
-
-	private IEnumerator WeaponSwitchCoroutine()
-	{
-		InstantSwitchWeapons(false, true);
-		
-		yield return new WaitForSeconds(switchWeaponExtraTime);
-
-		started = true;
-		
-		while (true)
-		{
-			yield return null;
-			
-			if (_selfCharacter.IsDead() || !_selfCharacter.IsCharacterRevealed())
-				continue;
-
-			if (isSwitchingWeapons || _selfCharacter.IsActing() || _selfCharacter.InBattle() || _selfCharacter.IsAiming() || _selfCharacter.HasItemToUse(out var _))
-			{
-				lastTimeWeaponSwitched = waitToRelaxTime;
-			}
-			else if(lastTimeWeaponSwitched > 0)
-			{
-				lastTimeWeaponSwitched -= Time.deltaTime;
-				if(debugMode > 1) Debug.Log(this + " lastTimeWeaponSwitched=" + lastTimeWeaponSwitched);
-			}
-
-			if (!isSwitchingWeapons)
-			{
-				if (_selfCharacter.IsAiming() || _selfCharacter.InBattle())
-				{
-					SwitchWeapons(true);
-				}
-				else if (!isSwitchingWeapons && !_selfCharacter.IsActing())
-				{
-					if(lastTimeWeaponSwitched <= 0)
-						SwitchWeapons(false);
-				}
-			}
-		}
-	}
-
-	private void LateUpdate()
-	{
-		var localVelocity = _selfCharacter.GetVelocity();
-		var isMoving = _selfCharacter.IsMoving();
-		if (minMovePointsToRun >= 0f && _selfCharacter.HasUsedAction(CharacterAction.Run) && _selfCharacter.HasMovePoints(minMovePointsToRun) && _selfCharacter.IsCurrentTurn())
-		{
-			isMoving = isMoving || forceRunning; // force running
-			localVelocity = Vector3.forward * _selfCharacter.GetAgent().GetMaxSpeed();
-		}
-		TrySetFloat(parameters.velocityX, 0);      
-		TrySetFloat(parameters.velocityZ, localVelocity.magnitude * velocityScale);  
-		TrySetBool(parameters.moving, isMoving);
 	}
 
 	private void OnCharacterAnimationEvent(EventType eventType)
 	{
 		if (waitForEvents.Contains(eventType))
 		{
-			if (debugMode > 0) Debug.Log(this + " OnCharacterAnimationEvent " + eventType + " Contains");
+			if (debugMode > 0) Debug.Log(this + " OnCharacterAnimationEvent " + eventType);
 			waitForEvents.Clear();
 			return;
 		}
-		
-		if (debugMode > 0) Debug.Log(this + " OnCharacterAnimationEvent " + eventType);
 	}
 	
 	private void OnTurnStarted()
@@ -354,24 +306,33 @@ public class CharacterAnimation : MonoBehaviour
 	//public UnityEvent onDead;
 	private void OnDead()
 	{
-		//TrySetTrigger(parameters.trigger);
-		//TrySetInteger(parameters.triggerNumber, (int)AnimatorTrigger.DeathTrigger);
-		TrySetTrigger(parameters.deathTrigger);
 		hasDetectedEnemy = false;
+		isSwitchingWeapons = false;
+		
+		TrySetTrigger(parameters.deathTrigger);
+		
 		if (rpgAnimationHandler)
 		{
 			rpgAnimationHandler.Death();
 		}
+		
+		UpdateWeaponRenderers();
+		StopAllCoroutines();
 	}
 
 	private void OnRevive()
 	{
+		isSwitchingWeapons = false;
+		
 		TrySetTrigger(parameters.reviveTrigger);
+		
 		if (rpgAnimationHandler)
 		{
-			InstantSwitchWeapons(true);
 			rpgAnimationHandler.Revive();
 		}
+		
+		UpdateWeaponRenderers();
+		StartCoroutine("WeaponSwitchCoroutine");
 	}
 
 	private void OnUseAction(CharacterAction actionType, object args = null)
@@ -380,10 +341,7 @@ public class CharacterAnimation : MonoBehaviour
 		
 		if (actionType == CharacterAction.Run)
 		{
-			//TrySetTrigger(parameters.trigger);
-			//TrySetInteger(parameters.triggerNumber, (int)AnimatorTrigger.ReloadTrigger);
 			TrySetTrigger(parameters.runTrigger);
-			_selfCharacter.FloatingText(LanguageSettings.Main.Run);
 		}
 		
 		else if (actionType == CharacterAction.Attack)
@@ -402,6 +360,11 @@ public class CharacterAnimation : MonoBehaviour
 			{
 				_selfCharacter.FloatingText(LanguageSettings.Main.TakeThis);
 			}
+		}
+		
+		else if (actionType.ToString().Contains("Item"))
+		{
+			lastTimeUsedItem = Time.time;
 		}
 	}
 
@@ -499,6 +462,52 @@ public class CharacterAnimation : MonoBehaviour
 		if (debugMode > 0) Debug.Log(this + " weapon switched" );
 		isSwitchingWeapons = false;
 	}
+
+	private IEnumerator WeaponSwitchCoroutine()
+	{
+		if(!_selfCharacter.IsDead())
+			InstantSwitchWeapons(false, true);
+		
+		yield return new WaitForSeconds(switchWeaponExtraTime);
+
+		started = true;
+		
+		while (true)
+		{
+			yield return null;
+
+			if (_selfCharacter.IsDead() || !_selfCharacter.IsCharacterRevealed())
+			{
+				continue;
+			}
+			
+//			if(debugMode > 1) Debug.Log(this + " isSwitchingWeapons=" + isSwitchingWeapons + " lastTimeWeaponSwitched=" + lastTimeWeaponSwitched);
+			
+			if (isSwitchingWeapons)
+			{
+				weaponSwitchTimer = waitToRelaxTime;
+			}
+
+			if (!isSwitchingWeapons && !_selfCharacter.HasItemToUse(out var itemToUse))
+			{
+				if (_selfCharacter.IsAiming() || _selfCharacter.InBattle())
+				{
+					if (Time.time - lastTimeUsedItem >= itemUsedTime)
+						SwitchWeapons(true);
+				}
+				else if (!isSwitchingWeapons && !_selfCharacter.IsActing())
+				{
+					if(weaponSwitchTimer <= 0)
+						SwitchWeapons(false);
+				}
+			}
+			
+			if(weaponSwitchTimer > 0)
+			{
+				weaponSwitchTimer -= Time.deltaTime;
+			}
+		}
+	}
 	
 	private IEnumerator DoWaitEvents(float timeout, params EventType[] eventTypes)
 	{
@@ -560,12 +569,27 @@ public class CharacterAnimation : MonoBehaviour
 		return true;
 	}
 
+	private void LateUpdate()
+	{
+		var localVelocity = _selfCharacter.GetVelocity();
+		var isMoving = _selfCharacter.IsMoving();
+		/*if (minMovePointsToRun >= 0f && _selfCharacter.HasUsedAction(CharacterAction.Run) && _selfCharacter.HasMovePoints(minMovePointsToRun) && _selfCharacter.IsCurrentTurn())
+		{
+			isMoving = isMoving || forceRunning; // force running
+			localVelocity = Vector3.forward * _selfCharacter.GetAgent().GetMaxSpeed();
+		}*/
+		TrySetFloat(parameters.velocityX, 0);      
+		TrySetFloat(parameters.velocityZ, localVelocity.magnitude * velocityScale);  
+		TrySetBool(parameters.moving, isMoving);
+	}
+
 	private void OnGUI()
 	{
 		if (debugMode > 0)
 		{
-			if(lastTimeWeaponSwitched > 0)
-				Utils.DrawWorldGUI(transform.position, lastTimeWeaponSwitched.ToString("N2"));
+			var debugString = weaponInHand.ToString();
+			if (weaponSwitchTimer > 0) debugString += "\n" + weaponSwitchTimer.ToString("N2");
+			Utils.DrawWorldGUI(transform.position, debugString);
 		}
 	}
 

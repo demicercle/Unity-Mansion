@@ -112,6 +112,21 @@ public class ConsoleCommands : MonoBehaviour
 
 	[ConsoleMethod("tp", "")]
 	public static void Teleport() => Teleport(0);
+
+	[ConsoleMethod("tp_all", "")]
+	public static void Teleport_All()
+	{
+		var partyChars = CharacterEntity.GetPartyCharacters();
+		var result = GameInput.Instance.CursorRaycast(out var hit);
+		if (result == GameInput.CursorRaycastResult_Navigation)
+		{
+			for (int i = 0; i < partyChars.Length; i++)
+			{
+				partyChars[i].Teleport(hit.point + Quaternion.Euler(0, i * 360f / partyChars.Length, 0) * Vector3.forward * partyChars[i].GetRadius() * 2, true);
+			}
+		}
+	}
+	
 	[ConsoleMethod("teleport", "")]
 	public static void Teleport(int value)
 	{
@@ -178,6 +193,12 @@ public class ConsoleCommands : MonoBehaviour
 		ResetGame();
 	}
 
+	[ConsoleMethod("travel_save", "")]
+	public static void TravelSave(int value)
+	{
+		Debug.Log("travel_save=" + (LevelTransition.noSave = value == 0));
+	}
+
 	[ConsoleMethod("open_save_folder", "")]
 	public static void OpenSaveFolder()
 	{
@@ -215,6 +236,7 @@ public class ConsoleCommands : MonoBehaviour
 		}
 		
 		itemData = itemData.Duplicate();
+		itemData.SetMaxQuantity();
 
 		if (!inventory.TryAddItem(itemData))
 		{
@@ -250,6 +272,12 @@ public class ConsoleCommands : MonoBehaviour
 				}
 			}
 		}
+	}
+
+	[ConsoleMethod("party_travel", "")]
+	public static void PartyTravel(int level, int playerStart = 0, int saveToFile = 0)
+	{
+		GameTurnManager.Instance.PartyTravel(level, playerStart, saveToFile > 0);
 	}
 	
 	#region DEBUG
@@ -296,12 +324,6 @@ public class ConsoleCommands : MonoBehaviour
 		Debug.Log("debug_script=" + (RoomTrigger.debugMode = value));
 	}
 
-	[ConsoleMethod("debug_script", "")]
-	public static void _DebugScript(int value)
-	{
-		Debug.Log("debug_script=" + (GameScript.debugMode = value));
-	}
-
 	[ConsoleMethod("debug_inventory", "")]
 	public static void _DebugInventory(int value)
 	{
@@ -342,6 +364,18 @@ public class ConsoleCommands : MonoBehaviour
 	public static void _DebugRoutines(int value)
 	{
 		Debug.Log("debug_routines=" + (CharacterRoutines.debugMode = value));
+	}
+
+	[ConsoleMethod("debug_fsm", "")]
+	public static void _DebugFsm(int value)
+	{
+		Debug.Log("debug_fsm=" + (CharacterStateMachine.debugMode = value));
+	}
+
+	[ConsoleMethod("debug_flow", "")]
+	public static void _DebugFlow(int value)
+	{
+		Debug.Log("debug_flow=" + (GameFlow.debugMode = value));
 	}
 	
 	[ConsoleMethod("debug_input", "")]
@@ -390,6 +424,25 @@ public class ConsoleCommands : MonoBehaviour
 	public static void _DebugNav(int value)
 	{
 		Debug.Log("debug_nav=" + (NavmeshRebuilder.debugMode = value));
+	}
+	
+	[ConsoleMethod("debug_roofs", "0/1: log des SphereCast du CameraTrigger ; liste toujours les RoofRenderer (layer, blend, mat, collider)")]
+	public static void _DebugRoofs(int value)
+	{
+		CameraTrigger.debugMode = value;
+		RoofRenderer.debugMode = Mathf.Max(value, RoofRenderer.debugMode);
+		var sb = "debug_roofs=" + value + " | " + RoofRenderer.allInstances.Count + " RoofRenderer :";
+		foreach (var r in RoofRenderer.allInstances)
+		{
+			if (!r) continue;
+			sb += "\n> " + r.name
+				+ " layer=" + r.gameObject.layer + " (18=Roof attendu)"
+				+ " blend=" + r.CurrentBlend.ToString("N2") + "->" + r.TargetBlend.ToString("N2")
+				+ " mat=" + (r.SharedMaterial ? r.SharedMaterial.name + "/" + r.SharedMaterial.shader.name : "null")
+				+ " collider=" + (r.GetComponent<Collider>() ? "oui" : "NON")
+				+ " actif=" + r.isActiveAndEnabled;
+		}
+		Debug.Log(sb);
 	}
 	
 	#endregion

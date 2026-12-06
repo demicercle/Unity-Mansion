@@ -58,18 +58,43 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 {
 	private const float MinFacingDot = 0.9f;
 	private const float MinAttackRange = 0.05f;
-	//private const float DodgeCountToChance = 2f / 20f;
-	private const float MovePointsToDodge = 0.02f;
-	private const float MovePointsToHit = 0.00f;
+	private const float MovePointsToDodge = 0.01f;
+	private const float MovePointsToHit = 0.01f;
 
 	public Vector3 GetReachPosition() => GetPosition();
 	
 	public static int debugStats { get; set; }
 	public static int debugAim { get; set; }
+	public static int debugRoutines => CharacterRoutines.debugMode;
 	
 	public static List<CharacterEntity> AllCharacters => _allCharacters;
 
 	public static CharacterEntity[] GetPartyCharacters() => _partyCharacters.ToArray();
+
+	public static bool PartyGathered(float distance)
+	{
+		foreach (var pc0 in _partyCharacters)
+		{
+			if (pc0.IsDead()) continue;
+			if (!IsAtDistance(pc0, distance))
+				return false;
+		}
+
+		return true;
+	}
+
+	public static bool IsAtDistance(CharacterEntity partyChar, float distance)
+	{
+		foreach (var otherPartyChar in _partyCharacters)
+		{
+			if (otherPartyChar.IsDead() || otherPartyChar == partyChar) continue;
+			Debug.Log("IsAtDistance " + partyChar  + " of " + otherPartyChar + " " + otherPartyChar.GetDistanceTo(partyChar.GetPosition()) + " / " + distance);
+			if (otherPartyChar.GetDistanceTo(partyChar.GetPosition()) <= distance)
+				return true;
+		}
+
+		return false;
+	}
 
 	public static bool TryGetPartyCharacter(int index, out CharacterEntity partyChar)
 	{
@@ -88,7 +113,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	public static int PartyCount => _partyCharacters.Count;
 	
 	public static event System.Action onPartyChanged;
-	public static event System.Action<CharacterEntity, float> onAnyCharacterRollDice;
+	public static event System.Action<CharacterEntity, int> onAnyCharacterRollDice;
 	public static event System.Action<CharacterEntity, DamageInfo, object> onAnyCharacterDamaged;
 	public static event System.Action<CharacterEntity, float> onAnyCharacterHealed;
 	public static event System.Action<CharacterEntity> onAddedToParty, onRemovedFromParty;
@@ -121,12 +146,18 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	[SerializeField] private bool rollDiceOnDefense = false;
 	[SerializeField] private bool rollDiceOnRun = false;
 	[SerializeField] private bool rollDiceOnRiposte = false;
+	[SerializeField] private bool canOpenDoors = false;
 	[Range(0f, 10f)] [SerializeField] private float visionRange = 2.0f; // TODO remove
 	[Min(0f)] [SerializeField] private float defaultAttackHitTime = 1f;
 	[SerializeField] private CharacterFaction factionOverride;
 	[SerializeField] private WeaponData defaultWeapon;
 	[SerializeField] private bool noRevive = false;
 	public CharacterRoutines Routines => routines;
+
+	public bool CanOpenDoors()
+	{
+		return canOpenDoors;
+	}
 
 	public bool IsName(string savedPCName)
 	{
@@ -233,7 +264,8 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	private object lastDamageInstigator;
 	public bool TryGetLastDamageInstigator(out CharacterEntity instigator)
 	{
-		return (instigator = lastAttackTarget as CharacterEntity) != null;
+		instigator = lastDamageInstigator as CharacterEntity;
+		return instigator != null;
 	}
 	
 	public int RollDice()
@@ -266,12 +298,17 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 
 	public int GetHitChance() => Mathf.Clamp(currentWeapon.GetHitChance() + Mathf.RoundToInt(GetRemainingMovePoints() * MovePointsToHit), 1, 20);
 
+	public int GetHitChanceModifiedByRange(IAttackable target) =>
+		GetHitChanceModifiedByRange(GetDistanceTo(target.GetPosition()), target.GetRadius());
+	
 	public int GetHitChanceModifiedByRange(float range, float radius)
 	{
 		return (int)(GetHitChance() *
 		             Mathf.Clamp01(currentWeapon.EvaluateRange(range, GetRadius() + radius)));
 	}
 
+	public int GetHitChanceHeightModifier(IAttackable target) => GetHitChanceHeightModifier(Mathf.Abs(target.GetPosition().y - GetPosition().y));
+	
 	public int GetHitChanceHeightModifier(float height)
 	{
 		return (int)(currentWeapon.EvaluateHeight(Mathf.Abs(height)) * 20f);
@@ -365,7 +402,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		return AttackResult.Hit;
 	}
 	
-	public void UseAction(CharacterAction actionType, bool useAction = true, object param = null)
+	public void UseAction(CharacterAction actionType, bool useAction, object param)
 	{
 		if (useAction)
 		{
@@ -378,6 +415,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		{
 			if (rollDiceOnRun) RollDice();
 			usedMovePoints -= characterData.GetRunActionExtraMovePoints();
+			FloatingText(LanguageSettings.Main.Run);
 		}
 		else if (actionType == CharacterAction.Attack)
 		{
@@ -389,17 +427,26 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		}
 		else if (actionType == CharacterAction.Talk)
 		{
-			(param as CharacterEntity)?.onTalkedBy?.Invoke(this);
+			if (!(param is CharacterEntity))
+			{
+				Debug.LogWarning(this + " invalid target to talk: " + param);
+			}
+			else
+			{
+				(param as CharacterEntity).onTalkedBy?.Invoke(this);
+			}
 		}
 		else if (actionType == CharacterAction.Defend)
 		{
 			if (rollDiceOnDefense) RollDice();
 			dodgeCount++;
+			FloatingText(LanguageSettings.Main.Defend);
 		}
 		else if (actionType == CharacterAction.Riposte)
 		{
 			if (rollDiceOnRiposte) RollDice();
 			riposteCount++;
+			FloatingText(LanguageSettings.Main.Ready);
 		}
 		
 		onUseAction?.Invoke(actionType, param);
@@ -607,7 +654,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	{
 		dir.y = 0;
 		dir.Normalize();
-		return dir.sqrMagnitude > Consts.MinMagnitude && Vector3.Dot(dir, transform.forward) >= MinFacingDot;
+		return dir.magnitude < Consts.MinMagnitude || Vector3.Dot(dir, transform.forward) >= MinFacingDot;
 	}
 	
 	public Vector3 GetDirection() => transform.forward;
@@ -642,7 +689,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 
 	public void StopFollow()
 	{
-		follows.enabled = false;
+		if(follows) follows.enabled = false;
 	}
 
 	public bool TryGetFollowing(out CharacterEntity leader)
@@ -901,22 +948,23 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	
 	public bool LOSCheck(IAttackable other)
 	{
-		var start = GetEyesPosition();
-		return LOSCheck(start, other.GetPosition())
-		       || LOSCheck(start, other.GetCenterPosition())
-		       || LOSCheck(start, other.GetPosition() + Vector3.up * other.GetHeight(), other is Component ? (other as Component).GetComponent<Collider>() : null);
+		return other != null && Utils.GetCapsuleCorners(other.GetCenterPosition(), other.GetRadius(), other.GetHeight())
+			.Any(corner => LOSCheck(GetEyesPosition(), corner));
+		/*	return LOSCheck(start, other.GetPosition())
+			       || LOSCheck(start, other.GetCenterPosition())
+			       || LOSCheck(start, other.GetPosition() + Vector3.up * other.GetHeight(), other is Component ? (other as Component).GetComponent<Collider>() : null);*/
 	}
 
 	public bool LOSCheck(Vector3 pos) => LOSCheck(GetCenterPosition(), pos);
 
 	public bool LOSCheck(Vector3 start, Vector3 end, Collider other = null)
 	{
-		if(CharacterRoutines.debugMode > 0) DebugDrawer.Line(start, end, Color.green, 1.0f);
+		if(debugRoutines > 0) DebugDrawer.Line(start, end, Color.green, 1.0f);
 		
 		/*if(Physics.Linecast(start, end, out var hit, Layers.MaskObstruction) && hit.collider != other)
 		{
-			if(CharacterRoutines.debugMode > 0) DebugDrawer.Line(start, hit.point, Color.red, 1.0f);
-			if(CharacterRoutines.debugMode > 0) Debug.Log(this + " LOSCheck  collide " + hit.collider);
+			if(debugRoutines > 0) DebugDrawer.Line(start, hit.point, Color.red, 1.0f);
+			if(debugRoutines > 0) Debug.Log(this + " LOSCheck  collide " + hit.collider);
 			return false;
 		}*/
 
@@ -925,8 +973,8 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		{
 			if (hit.collider != other)
 			{
-				if(CharacterRoutines.debugMode > 0) DebugDrawer.Line(start, hit.point, Color.red, 1.0f);
-				if(CharacterRoutines.debugMode > 0) Debug.Log(this + " LOSCheck  collide " + hit.collider);
+				if(debugRoutines > 0) DebugDrawer.Line(start, hit.point, Color.red, 1.0f);
+				//if(debugRoutines > 0) Debug.Log(this + " LOSCheck  collide " + hit.collider);
 				return false;
 			}
 		}
@@ -954,11 +1002,6 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		if (!other.IsCharacterRevealed()) return false;
 		return Vector3.Distance(GetPosition(), other.GetPosition()) <= visionRange;
 	});
-
-	public bool InCombat() => GameTurnManager.Instance.IsTurnBasedMode() 
-	                          && !IsDead() 
-	                          && IsCharacterRevealed() 
-	                          && (InParty() || HasDetectedAnyPartyCharacter());
 	
 	public bool HasDetectedAnyPartyCharacter() => _partyCharacters.Any(HasDetectedOther);
 	
@@ -1104,6 +1147,8 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	private void OnDestroy()
 	{
 		_allCharacters.Remove(this);
+		if (_partyCharacters.Contains(this))
+			_partyCharacters.Remove(this);
 	}
 
 	private void OnEnable()
@@ -1194,20 +1239,56 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		return characterData.GetStealthValue();
 	}
 
-	public bool RaycastForDestructible(float forwardOffset, float radiusScale, out Destructible o)
+	[SerializeField] private float raycastForwardOffset = 1.0f;
+	[SerializeField] private float raycastRadiusScale = 0.5f;
+	public bool RaycastForDestructible(out Destructible o)
 	{
-		foreach(var coll in Physics.OverlapSphere(GetPosition() + GetDirection() * GetRadius() * forwardOffset, GetRadius() * radiusScale, Layers.MaskDestructible))
+		var pos = GetCenterPosition() + GetDirection() * GetRadius() * raycastForwardOffset;
+		var radius = GetRadius() * raycastRadiusScale;
+		if(debugRoutines > 0) DebugDrawer.WireDisc(pos, radius, Color.red, 0.5f);
+		foreach(var coll in Physics.OverlapSphere(pos, radius, Layers.MaskDestructible))
 		{
-			if (coll.TryGetComponent(out Destructible destructible) && destructible.IsDoor())
+			if (coll.TryGetComponent(out Destructible destructible))
 			{
-				o = destructible;
-				return true;
+				if (destructible.IsDoor())
+				{
+				/*	if (!IsOnLastAgentPath(destructible.gameObject))
+					{
+						if(debugRoutines > 0) Debug.Log(this + " raycast for destructible " + destructible + " but it is not on path");
+						continue;
+					}*/
+					
+					o = destructible;
+					return true;
+				}
 			}
 		}
 
 		o = null;
 		return false;
 	}
+
+	/*private bool IsOnLastAgentPath(GameObject go)
+	{
+		if(debugRoutines > 0) DebugDrawer.Line(GetPosition(), go.transform.position, Color.lightPink, 1.0f);
+		var offset = agent.GetHeight() * 0.5f * Vector3.up;
+		var lastPath = agent.GetCurrentPath();
+		for (int i = 1; i < lastPath.Length; i++)
+		{
+			var p0 = lastPath[i - 1] + offset;
+			var p1 = lastPath[i] + offset;
+			if(debugRoutines > 0) DebugDrawer.Line(p0, p1, Color.magenta, 1.0f);
+			if (Physics.Linecast(p0, p1, out var hit, go.layer))
+			{
+				if (hit.collider.gameObject == go)
+				{
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}*/
 
 	public bool ActionUsesDiceRolls(CharacterAction actionType)
 	{
@@ -1217,8 +1298,10 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 			false;
 	}
 
-	public bool InBattle() =>
-		GameTurnManager.Instance.IsTurnBasedMode() && (InParty() || HasDetectedAnyPartyCharacter());
+	public bool InBattle() => GameTurnManager.Instance.IsTurnBasedMode() 
+	                         && !IsDead() 
+	                         && IsCharacterRevealed() 
+	                         && (InParty() || HasDetectedAnyPartyCharacter());
 
 	private bool isAiming;
 	private Vector3 aimingPosition;

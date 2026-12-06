@@ -50,6 +50,11 @@ public class GameInput : MonoBehaviour
 	public int CursorRaycast(out RaycastHit outRaycast, Camera cam = null)
 	{
 		outRaycast = default(RaycastHit);
+
+		if (GameTurnManager.Instance.IsLoading())
+		{
+			return CursorRaycastResult_None;
+		}
 		
 		if (!cam) cam = Camera.main;
 		if (!cam)
@@ -126,22 +131,22 @@ public class GameInput : MonoBehaviour
 
 	public bool IsLeaderMode() => !ungroupMode && !gameTurnManager.IsTurnBasedMode();
 
-	public bool TryGetNavigationTarget(out Transform navTarget)
+	public bool TryGetLookTarget(out Transform lookTarget)
 	{
-		navTarget = null;
+		lookTarget = null;
 		
 		if (navigationTarget.gameObject.activeSelf)
 		{
-			navTarget = navigationTarget;
+			lookTarget = navigationTarget;
 		}
 
 		else if (lastMouseOverObject)
 		{
 			if (lastMouseOverObject.TryGetComponent(out CharacterEntity other))
-				navTarget = lastMouseOverObject.transform;
+				lookTarget = other.transform;
 		}
 
-		return navTarget;
+		return lookTarget;
 	}
 
 	#region PRIVATE
@@ -489,86 +494,15 @@ public class GameInput : MonoBehaviour
 		{
 			if (lastMouseOverObject.TryGetComponent(out CharacterEntity overCharacter))
 			{
-				if (debugMode > 1) Debug.Log(this + " overCharacter=" + overCharacter);
-				if (selectedCharacter != null)
-				{
-					var agent = selectedCharacter.GetAgent();
-					if (overCharacter.InParty())
-					{
-						SetCurrentCursorType(CursorType.Select);
-						//lastCursorResult = CursorRaycastResult_None; // mouse over party char
-
-						if (itemToUse)
-							canUseItem = itemToUse.CanBeUsedOn(overCharacter);
-						
-						else if (CanAssignOnMouseOver(selectedCharacter) && mouseOverChanged)
-							agent.ClearDestination();// mouse over another party member
-						
-					}
-					else if (overCharacter.IsEnemyToPlayer())
-					{
-						SetCurrentCursorType(hasNoActionsCursor && !selectedCharacter.HasActions() ? CursorType.NoActions : CursorType.Attack);
-						//lastCursorResult = CursorRaycastResult_None; // mouse over enemy;
-						
-						if (itemToUse)
-							canUseItem = itemToUse.CanBeUsedOn(overCharacter);
-						
-						else if (CanAssignOnMouseOver(selectedCharacter) && mouseOverChanged)
-							agent.AssignDestination(overCharacter); // mouse over enemy
-					}
-					else
-					{
-						SetCurrentCursorType(hasNoActionsCursor && !selectedCharacter.HasActions() ? CursorType.NoActions : CursorType.Talk);
-						//lastCursorResult = CursorRaycastResult_None; // mouse over talk
-						
-						if (itemToUse)
-							canUseItem = itemToUse.CanBeUsedOn(overCharacter);
-						else if (CanAssignOnMouseOver(selectedCharacter) && mouseOverChanged)
-							agent.AssignDestination(overCharacter); // mouse over character
-					}
-				}
-				//else if(isDebugMode) Debug.Log("no selected character");
-			} // TODO ISelectable, ITalkable
+				MouveOverCharacter(overCharacter);
+			} 
 			else if (lastMouseOverObject.TryGetComponent(out PropComponent overProp))  // TODO IInteractable
 			{
-				if (debugMode > 1) Debug.Log(this + " overProp=" + overProp);
-				if (selectedCharacter != null)
-				{
-					SetCurrentCursorType(hasNoActionsCursor && !selectedCharacter.HasActions() ? CursorType.NoActions : overProp.GetCursorType());
-					//lastCursorResult = CursorRaycastResult_None; // mouse over prop
-						
-					if (itemToUse)
-						canUseItem = itemToUse.CanBeUsedOn(overCharacter);
-					
-					else if (CanAssignOnMouseOver(selectedCharacter)) 
-					{
-						if (mouseOverChanged) // assign waypoint destination only if it changed
-						{
-							selectedAgent = selectedCharacter.GetAgent();
-							selectedAgent.AssignWaypointDestinationAsync(overProp); // mouse over prop
-						}
-					}
-					debugString += "\n>" + currentCursor;
-				}
-				//else if(isDebugMode) Debug.Log("no selected character");
+				MouseOverProp(overProp);
 			}
 			else if (lastMouseOverObject.TryGetComponent(out IAttackable overAttackable))
 			{
-				if (debugMode > 1) Debug.Log(this + " overAttackable=" + overAttackable);
-				if (selectedCharacter != null)
-				{
-					SetCurrentCursorType(hasNoActionsCursor && !selectedCharacter.HasActions() ? CursorType.NoActions : CursorType.Attack);
-					//lastCursorResult = CursorRaycastResult_None; // mouse over IAttackable
-					
-					
-					if (itemToUse)
-						canUseItem = itemToUse.CanBeUsedOn(overCharacter);
-					
-					else if (CanAssignOnMouseOver(selectedCharacter) && mouseOverChanged) 
-					{
-						selectedCharacter.GetAgent().AssignDestination(overAttackable.GetPosition()); // mouse over prop attackable
-					}
-				}
+				MouseOverAttackable(overAttackable);
 			}
 
 			else
@@ -580,44 +514,7 @@ public class GameInput : MonoBehaviour
 
 		if (lastCursorResult == CursorRaycastResult_Navigation)
 		{
-			if (selectedCharacter)
-			{
-				if (lastMouseOverObject && lastMouseOverObject.gameObject.layer != Layers.LayerGround)
-				{
-					SetCurrentCursorType(CursorType.Blocked);
-					lastCursorResult = CursorRaycastResult_None;
-				}
-			}
-		}
-
-		if (lastCursorResult == CursorRaycastResult_Navigation)
-		{
-			if (selectedCharacter)
-			{
-				SetCurrentCursorType(CursorType.Navigate);
-				navigationTarget.gameObject.SetActive(true);
-//				Debug.Log("navigate!!");
-
-				if (CanAssignOnMouseOver(selectedCharacter) && itemToUse)
-				{
-					SetCurrentCursorType(CursorType.UseItem);
-
-					if (itemToUse.IsProjectile())
-					{
-						selectedCharacter.LookWorldPosition(lastNavPosition, Time.deltaTime);
-						foreach (var projectileInHand in selectedCharacter.GetComponentsInChildren<Projectile>()) // TODO Optim
-						{
-							projectileInHand.Simulate(selectedCharacter.GetCenterPosition(), lastNavPosition);
-						}
-					}
-				}
-				
-				if (CanAssignOnMouseOver(selectedCharacter) && !itemToUse && (mouseOverChanged || mouseHasMoved))
-				{
-					selectedCharacter.GetAgent().AssignDestination(lastNavPosition); // mouse over navigation
-				}
-			}
-			//else if(isDebugMode) Debug.Log("no selected character");
+			MouseOverNavigation();
 		}
 		
 		if(lastCursorResult == CursorRaycastResult_None) // mouse over raycast no result
@@ -627,10 +524,6 @@ public class GameInput : MonoBehaviour
 				if (CanAssignOnMouseOver(selectedCharacter))
 				{
 					selectedCharacter.GetAgent().ClearDestination();
-					foreach (var projectileInHand in selectedCharacter.GetComponentsInChildren<Projectile>())
-					{
-						projectileInHand.StopSimulate();
-					}
 				}
 			}
 		}
@@ -690,6 +583,130 @@ public class GameInput : MonoBehaviour
 		}
 	}
 
+	private void MouseOverNavigation()
+	{
+		if (selectedCharacter)
+		{
+			if (lastMouseOverObject && lastMouseOverObject.gameObject.layer != Layers.LayerGround)
+			{
+				SetCurrentCursorType(CursorType.Blocked);
+				return;
+			}
+			
+			SetCurrentCursorType(CursorType.Navigate);
+			navigationTarget.gameObject.SetActive(true);
+//				Debug.Log("navigate!!");
+
+			if (CanAssignOnMouseOver(selectedCharacter) && itemToUse)
+			{
+				SetCurrentCursorType(CursorType.UseItem);
+
+				if (itemToUse.IsProjectile())
+				{
+					selectedCharacter.LookWorldPosition(lastNavPosition, Time.deltaTime);
+					foreach (var projectileInHand in selectedCharacter.GetComponentsInChildren<Projectile>()) // TODO Optim
+					{
+						projectileInHand.Simulate(selectedCharacter.GetCenterPosition(), lastNavPosition);
+					}
+				}
+			}
+				
+			if (CanAssignOnMouseOver(selectedCharacter) && !itemToUse && (mouseOverChanged || mouseHasMoved))
+			{
+				selectedCharacter.GetAgent().AssignDestination(lastNavPosition); // mouse over navigation
+			}
+		}
+		//else if(isDebugMode) Debug.Log("no selected character");
+	}
+
+	private void MouseOverAttackable(IAttackable overAttackable)
+	{
+		if (debugMode > 1) Debug.Log(this + " overAttackable=" + overAttackable);
+		if (selectedCharacter)
+		{
+			SetCurrentCursorType(hasNoActionsCursor && !selectedCharacter.HasActions() ? CursorType.NoActions : CursorType.Attack);
+			//lastCursorResult = CursorRaycastResult_None; // mouse over IAttackable
+					
+			if (itemToUse)
+				canUseItem = itemToUse.CanBeUsedOn(overAttackable);
+					
+			else if (CanAssignOnMouseOver(selectedCharacter) && mouseOverChanged) 
+			{
+				selectedCharacter.GetAgent().AssignDestination(overAttackable.GetPosition()); // mouse over prop attackable
+			}
+		}
+	}
+
+	private void MouseOverProp(PropComponent overProp)
+	{
+		if (debugMode > 1) Debug.Log(this + " overProp=" + overProp);
+		if (selectedCharacter != null)
+		{
+			SetCurrentCursorType(hasNoActionsCursor && !selectedCharacter.HasActions() ? CursorType.NoActions : overProp.GetCursorType());
+			//lastCursorResult = CursorRaycastResult_None; // mouse over prop
+						
+			if (itemToUse)
+				canUseItem = itemToUse.CanBeUsedOn(overProp);
+					
+			else if (CanAssignOnMouseOver(selectedCharacter)) 
+			{
+				if (mouseOverChanged) // assign waypoint destination only if it changed
+				{
+					selectedAgent = selectedCharacter.GetAgent();
+					selectedAgent.AssignWaypointDestinationAsync(overProp); // mouse over prop
+							
+					if(gameTurnManager.IsTurnBasedMode() && !overProp.AllowTurnBase())
+						SetCurrentCursorType(CursorType.NoActions);
+				}
+			}
+			debugString += "\n>" + currentCursor;
+		}
+		//else if(isDebugMode) Debug.Log("no selected character");
+	}
+
+	private void MouveOverCharacter(CharacterEntity overCharacter)
+	{
+		if (debugMode > 1) Debug.Log(this + " MouveOverCharacter=" + overCharacter);
+		if (selectedCharacter != null)
+		{
+			var agent = selectedCharacter.GetAgent();
+			if (overCharacter.InParty())
+			{
+				SetCurrentCursorType(CursorType.Select);
+				//lastCursorResult = CursorRaycastResult_None; // mouse over party char
+
+				if (itemToUse)
+					canUseItem = itemToUse.CanBeUsedOn(overCharacter);
+						
+				else if (CanAssignOnMouseOver(selectedCharacter) && mouseOverChanged)
+					agent.ClearDestination();// mouse over another party member
+						
+			}
+			else if (overCharacter.IsEnemyToPlayer())
+			{
+				SetCurrentCursorType(hasNoActionsCursor && !selectedCharacter.HasActions() ? CursorType.NoActions : CursorType.Attack);
+				//lastCursorResult = CursorRaycastResult_None; // mouse over enemy;
+						
+				if (itemToUse)
+					canUseItem = itemToUse.CanBeUsedOn(overCharacter);
+						
+				else if (CanAssignOnMouseOver(selectedCharacter) && mouseOverChanged)
+					agent.AssignDestination(overCharacter, true); // mouse over enemy
+			}
+			else
+			{
+				SetCurrentCursorType(hasNoActionsCursor && !selectedCharacter.HasActions() ? CursorType.NoActions : CursorType.Talk);
+				//lastCursorResult = CursorRaycastResult_None; // mouse over talk
+						
+				if (itemToUse)
+					canUseItem = itemToUse.CanBeUsedOn(overCharacter);
+				else if (CanAssignOnMouseOver(selectedCharacter) && mouseOverChanged)
+					agent.AssignDestination(overCharacter, false); // mouse over character
+			}
+		}
+		//else if(isDebugMode) Debug.Log("no selected character");
+	}
+
 	private void OnMouseEnter(Collider overCollider)
 	{
 		
@@ -702,19 +719,6 @@ public class GameInput : MonoBehaviour
 
 	private void LateUpdate()
 	{
-		
-		foreach (var character in CharacterEntity.GetPartyCharacters())
-		{
-			if (character.IsSelected() && gameTurnManager.IsTurnBasedMode() && gameTurnManager.IsPlayerTurn() && !gameTurnManager.IsWaiting())
-			{
-				character.GetAgent().DrawPath();
-			}
-			else
-			{
-				character.GetAgent().ClearPath();
-			}
-		}
-		
 		lastMousePosition = mousePosition;
 		mouseHasMoved = false;
 		mouseDown = false;
@@ -723,14 +727,20 @@ public class GameInput : MonoBehaviour
 
 	// KEY INPUT
 
+	private bool CanUseActionInputs() => gameTurnManager.IsTurnBasedMode() && gameTurnManager.IsPlayerTurn() && !gameTurnManager.IsWaiting();
+
 	private void OnInputAction_Run(CallbackContext ctx)
 	{
+		if (!CanUseActionInputs()) return;
+		
 		if (CharacterSelection.TryGetSelectedCharacter(out selectedCharacter) && selectedCharacter.CanUseAction(CharacterAction.Run))
 				selectedCharacter.Routines.AssignUseAction(CharacterAction.Run);
 	}
 	
 	private void OnInputAction_Defend(CallbackContext ctx)
 	{
+		if (!CanUseActionInputs()) return;
+		
 		if (CharacterSelection.TryGetSelectedCharacter(out selectedCharacter) && selectedCharacter.CanUseAction(CharacterAction.Defend))
 			selectedCharacter.Routines.AssignUseAction(CharacterAction.Defend);
 	}
@@ -742,17 +752,17 @@ public class GameInput : MonoBehaviour
 	
 	private void OnInputFocusSelected(CallbackContext ctx)
 	{
-		if (gameTurnManager.IsPlayerTurn())
-		{
-			if(CharacterSelection.TryGetSelectedCharacter(out var selectedCharacter))
-				cameraPivot.Focus(selectedCharacter);
-			else Debug.Log("no selected character");
-		}
-		else if(debugMode>0) Debug.Log("not in player turn");
+		if (!CanUseActionInputs()) return;
+		
+		if(CharacterSelection.TryGetSelectedCharacter(out var selectedCharacter))
+			cameraPivot.Focus(selectedCharacter);
+		else Debug.Log("no selected character");
 	}
 
 	private void OnInputToggleGroup(CallbackContext ctx)
 	{
+		if (!CanUseActionInputs()) return;
+		
 		if (gameTurnManager.IsTurnBasedMode()) ungroupMode = true;
 		else if (ctx.ReadValueAsButton()) ungroupMode = !ungroupMode;
 		if(debugMode > 0) Debug.Log(this + " ungroupMode=" + ungroupMode);
@@ -760,11 +770,9 @@ public class GameInput : MonoBehaviour
 	
 	private void OnInputSelectNext(CallbackContext ctx)
 	{
-		if (gameTurnManager.IsPlayerTurn())
-		{
-			CharacterSelection.SelectNextCharacter();
-		}
-		else Debug.Log("not in player turn");
+		if (!CanUseActionInputs()) return;
+		
+		CharacterSelection.SelectNextCharacter();
 	}
 	
 	// MOUSE INPUT
@@ -880,9 +888,8 @@ public class GameInput : MonoBehaviour
 					if (itemToUse.CanBeUsedAt(hit.point) && selectedCharacter.CanUseItem(itemToUse))
 					{
 						selectedCharacter.Routines.AssignUseItemAt(itemToUse, hit.point);
+						SetItemToUse(null, false);
 					}
-					
-					SetItemToUse(null, false);
 				}
 
 				else
@@ -1080,6 +1087,14 @@ public class GameInput : MonoBehaviour
 		if (CharacterSelection.TryGetSelectedCharacter(out selectedCharacter))
 		{
 			onClick?.Invoke();
+
+			if (gameTurnManager.IsTurnBasedMode() && !clickedProp.AllowTurnBase())
+			{
+				Debug.Log(this + " disabled in turn base " + clickedProp);
+
+				selectedCharacter.FloatingText_Cant();
+				return;
+			}
 			
 			if (CanAssignOnClick(selectedCharacter)) // interact with prop
 			{

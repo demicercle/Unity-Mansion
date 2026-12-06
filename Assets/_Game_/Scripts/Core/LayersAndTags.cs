@@ -12,12 +12,14 @@ public static class Layers
 	public static int LayerHidden => LayerMask.NameToLayer("Hidden");
 	public static int LayerTransparentFX => LayerMask.NameToLayer("TransparentFX");
 	public static int LayerEquipment => LayerMask.NameToLayer("Equipment");
+	public static int LayerLoot  => LayerMask.NameToLayer("Loot");
 	
 	public static int MaskWall => LayerMask.GetMask("Ground", "Wall", "Fog");
 	public static int MaskNavigation => LayerMask.GetMask("Ground");
 	public static int MaskAiming => LayerMask.GetMask("Ground", "Wall", "Prop", "Door", "Character");
-	public static int MaskInteraction => LayerMask.GetMask(/*"Ground", "Wall", */"Character", "Prop", "Door", "Loot");
+	public static int MaskInteraction => LayerMask.GetMask(/*"Ground", "Wall", */"Character", "Prop", "Door", "Loot", "Fog");
 	public static int MaskFog => LayerMask.GetMask("Fog");
+	public static int MaskGround  => LayerMask.GetMask("Ground");
 
 	public static int MaskItem(ItemData itemData, bool raycastCharacter, bool raycastNavigation)
 	{

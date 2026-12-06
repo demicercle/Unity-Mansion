@@ -14,8 +14,7 @@ public class CameraPivot : MonoBehaviour
     {
         Gizmos.color = Color.cyan;
         Gizmos.DrawSphere(focusPosition, 0.5f);
-        UpdateBounds();
-        UpdatePosition();
+        //UpdateBounds();
         //UpdateAnimator();
         //UpdateSpotLight();
     }
@@ -24,6 +23,10 @@ public class CameraPivot : MonoBehaviour
     {
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireCube(worldBounds.center, worldBounds.size);
+        if (!Application.isPlaying)
+        {
+            UpdatePosition();
+        }
     }
 #endif
     
@@ -32,7 +35,7 @@ public class CameraPivot : MonoBehaviour
     {
         //if (!updateSunLightPosition) return;
         if (!sunLight)
-            sunLight = FindObjectsByType<Light>(default)
+            sunLight = FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
                 .FirstOrDefault(l => l.type == LightType.Directional && l.CompareTag(Tags.TagPlayer));
         if (sunLight)
         {
@@ -104,17 +107,19 @@ public class CameraPivot : MonoBehaviour
     [Range(-180f, 180)][SerializeField]  private float editorYaw; 
     [Space]
     [Header("Bounds")]
-    [SerializeField] private Bounds worldBounds;
-    [SerializeField] private float worldY = 0f;
-    [Min(0f)][SerializeField] private float worldHeight = 12f;
+    [ReadOnly] [SerializeField] private Bounds worldBounds;
     [Space]
     [Header("Scene Settings")]
     [Range(0f,1f)] [SerializeField] private  float awakeZoom = 0.2f;
     [Space]
     [Header("References")]
-    [SerializeField] private Animator animator;
-    [SerializeField] private string zoomParameter;
     [SerializeField] private Transform rotationPivot;
+    [SerializeField] private Transform positionPivot;
+    [SerializeField] private AnimationCurve rotationCurve;
+    [SerializeField] private AnimationCurve positionCurve;
+    [SerializeField] private bool updateFog;
+    [SerializeField] private AnimationCurve fogStartCurve;
+    [SerializeField] private AnimationCurve fogEndCurve;
     [Space]
     [Header("ReadOnly (CameraSettings)")]
     [ReadOnly] [SerializeField] private float lerpSpeed = 1.5f;
@@ -128,6 +133,17 @@ public class CameraPivot : MonoBehaviour
 
     
     #region PUBLIC
+
+    public void SetRotation(int cameraRotation)
+    {
+        currentYaw = desiredYaw = cameraRotation;
+    }
+
+    public int GetRotation()
+    {
+        return Mathf.RoundToInt(desiredYaw);
+    }
+    
     public float GetDistanceTo(Vector3 world) => Vector3.Distance(focusPosition, world);
     public Vector3 GetFocusPosition()
     {
@@ -138,6 +154,11 @@ public class CameraPivot : MonoBehaviour
     {
         worldBounds = bounds;
         if(updatePosition) UpdatePosition();
+    }
+
+    public void StartFollow(Transform target)
+    {
+        followTransform = target;
     }
 
     public void Focus(UnityEngine.Object go)
@@ -151,6 +172,7 @@ public class CameraPivot : MonoBehaviour
     {
         focusPosition = world;
         lastTimeFocused = Time.realtimeSinceStartup;
+        followTransform = null;
     }
 
     public void MoveFromInput(Vector2 readValue)
@@ -159,19 +181,18 @@ public class CameraPivot : MonoBehaviour
         world = Quaternion.Euler(0, desiredYaw, 0) * world;
         focusPosition.x += world.x * inputSpeed;
         focusPosition.z += world.z * inputSpeed;
+        followTransform = null;
     }
 
     public void Zoom(float delta)
     {
         desiredZoom = Mathf.Clamp01(desiredZoom + zoomSpeed * delta * 0.1f);
-        UpdateAnimator();
     }
 
     public void SetZoom(float value)
     {
         if (debugMode > 0) Debug.Log(this + " SetZoom " + value);
         desiredZoom = Mathf.Clamp01(value);
-        UpdateAnimator();
     }
 
     public Coroutine OrbitTowards(float yaw)
@@ -236,6 +257,7 @@ public class CameraPivot : MonoBehaviour
         {
             //Debug.Log(this + " " + mousePosition + " " + screen + " " + motion);
             focusPosition += Quaternion.Euler(0, desiredYaw, 0) * motion * panSpeed * scale;
+            followTransform = null;
             return true;
         }
 
@@ -259,6 +281,7 @@ public class CameraPivot : MonoBehaviour
     private Vector3 currentPosition;
     private Vector2 orbitScale;
     private CameraSettings _cameraSettings;
+    private Transform followTransform;
 
     private void Awake()
     {
@@ -270,29 +293,32 @@ public class CameraPivot : MonoBehaviour
     private void Start()
     {
         ApplySettings();
-        UpdateAnimator();
     }
 
     private void LateUpdate()
     {
-        UpdateBounds();
         UpdatePosition();
-        UpdateAnimator();
+        UpdateFog();
     }
     
-    private void UpdateAnimator()
+    private void FixedUpdate()
     {
-        if (animator && !string.IsNullOrEmpty(zoomParameter))
-        {
-            animator.SetFloat(zoomParameter, currentZoom);
-        }
+        rotationPivot.localEulerAngles = new Vector3(-rotationCurve.Evaluate(currentZoom), 0, 0);
+        positionPivot.localPosition = Vector3.up * positionCurve.Evaluate(currentZoom);
     }
     
-    private void UpdateBounds()
+    /*private void UpdateBounds()
     {
         if (worldHeight <= 0f) return;
         worldBounds.center = Vector3.up * worldHeight + Vector3.up * worldY;
         worldBounds.extents = new Vector3(worldBounds.extents.x, worldHeight, worldBounds.extents.z);
+    }*/
+
+    private void UpdateFog()
+    {
+        if (!updateFog) return;
+        RenderSettings.fogStartDistance = fogStartCurve.Evaluate(currentZoom);
+        RenderSettings.fogEndDistance = fogEndCurve.Evaluate(currentZoom);
     }
     
     private void UpdatePosition()
@@ -302,6 +328,11 @@ public class CameraPivot : MonoBehaviour
 #if UNITY_EDITOR
         if (!Application.isPlaying)
         {
+            if (!focusTransform)
+            {
+                focusTransform = Utils.FindFirstObject<PlayerStart>()?.transform;
+            }
+            
             if (focusTransform)
             {
                 Focus(focusTransform);
@@ -315,9 +346,20 @@ public class CameraPivot : MonoBehaviour
                 focusPosition.z = Mathf.Lerp(worldBounds.center.z - worldBounds.extents.z, worldBounds.center.z + worldBounds.extents.z, editorFocusZ);
             }
         }
+        else
+        {
+            focusTransform = null;
+        }
 #endif
+
+        if (followTransform)
+        {
+            focusPosition = followTransform.position;
+        }
         
         focusPosition = worldBounds.ClosestPoint(focusPosition);
+
+        focusPosition.y = worldBounds.center.y;
         
         // lerp rotation
         currentYaw = !Application.isPlaying ? enableEditorMovement ? editorYaw : desiredYaw : Mathf.LerpAngle(currentYaw, desiredYaw, Time.unscaledDeltaTime * rotationSpeed.y * Consts.RAD_TO_DEG);
@@ -336,6 +378,4 @@ public class CameraPivot : MonoBehaviour
     }
     
     #endregion
-
-    
 }
