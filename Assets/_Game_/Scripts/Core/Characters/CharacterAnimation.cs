@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using RPGCharacterAnims.Lookups;
 using UnityEngine;
 using UnityEngine.Events;
@@ -77,15 +78,15 @@ public class CharacterAnimation : MonoBehaviour
 	
 	public bool IsSwitchingWeapons => isSwitchingWeapons;
 	
-	public bool IsWaitingEvents => waitForEvents.Count > 0;
+	public bool IsWaitingEvents => _eventWaiters.Values.Any(l => l.Count > 0);
 
 	public bool HasAnimationEvent(EventType eventType) => eventTypes.Contains(eventType);
 
 	public float GetReloadAnimDuration() => reloadAnimDuration;
 
-	public Coroutine WaitEvent(EventType eventType, float timeout = 6.0f) => StartCoroutine(DoWaitEvents(timeout, eventType));
+	public Coroutine WaitEvent(EventType eventType, float timeout = 6.0f) => StartCoroutine(WaitBridge(WaitEventAsync(eventType, timeout)));
 	
-	public Coroutine WaitEvents(params EventType[] eventTypes) => StartCoroutine(DoWaitEvents(6.0f, eventTypes));
+	public Coroutine WaitEvents(params EventType[] eventTypes) => StartCoroutine(WaitBridge(WaitEventsAsync(eventTypes)));
 
 	public void InstantSwitchWeapons(bool value, bool force = false) =>
 		InstantSwitchWeapons(value ? _selfCharacter.GetCurrentWeapon().rpgWeaponR : Weapon.Relax, force);
@@ -144,7 +145,7 @@ public class CharacterAnimation : MonoBehaviour
 	#region PRIVATE
 	private CharacterAnimationEvent _characterAnimationEvent;
 	private CharacterEntity _selfCharacter;
-	private List<EventType> waitForEvents = new List<EventType>();
+	private readonly Dictionary<EventType, List<TaskCompletionSource<bool>>> _eventWaiters = new Dictionary<EventType, List<TaskCompletionSource<bool>>>();
 	private Weapon weaponInHand = Weapon.Relax;
 	private bool hasSwitchOnTrigger, hasSwitchOffTrigger, isSwitchingWeapons;
 	private float weaponSwitchTimer;
@@ -340,10 +341,11 @@ public class CharacterAnimation : MonoBehaviour
 		_selfCharacter.onAiming -= OnAiming;
 		
 		StopAllCoroutines();
+		CompleteAllWaiters(false);
 
 		if (_selfCharacter.TryGetComponent(out CharacterDetection detection))
 		{
-			detection.onCharacterDetected += OnCharacterDetected;
+			detection.onCharacterDetected -= OnCharacterDetected; // fix étape 2 : c'était += (fuite / double abonnement)
 		}
 	}
 
@@ -380,12 +382,7 @@ public class CharacterAnimation : MonoBehaviour
 
 	private void OnCharacterAnimationEvent(EventType eventType)
 	{
-		if (waitForEvents.Contains(eventType))
-		{
-			if (debugMode > 0) Debug.Log(this + " OnCharacterAnimationEvent " + eventType);
-			waitForEvents.Clear();
-			return;
-		}
+		RegisterAnimationEvent(eventType);
 	}
 	
 	private void OnTurnStarted()
@@ -430,6 +427,7 @@ public class CharacterAnimation : MonoBehaviour
 		}
 		
 		UpdateWeaponRenderers();
+		CompleteAllWaiters(false); // débloque les WaitEventAsync en cours (l'ancien code faisait yield break sur IsDead)
 		StopAllCoroutines();
 	}
 
@@ -622,24 +620,99 @@ public class CharacterAnimation : MonoBehaviour
 		}
 	}
 	
-	private IEnumerator DoWaitEvents(float timeout, params EventType[] eventTypes)
+	#region EVENT WAITERS (TCS par type d'event — étape 2 : plus de liste partagée qui s'écrasait)
+	/// <summary>Attend qu'un event d'animation (émis par un clip) soit reçu. true = reçu, false = timeout/mort.</summary>
+	public async Task<bool> WaitEventAsync(EventType eventType, float timeout = 6.0f)
 	{
-		var startTime = Time.time;
-		if (debugMode > 0) Debug.Log(this + " DoWaitEvent " + Utils.ArrayStr(eventTypes));
-		waitForEvents.AddRange(eventTypes);
-		while(waitForEvents.Count > 0)
+		return await WaitAnyAsync(timeout, eventType);
+	}
+
+	/// <summary>Attend le PREMIER event parmi eventTypes (ex: Hit ou Shoot). true = reçu, false = timeout/mort.</summary>
+	public Task<bool> WaitEventsAsync(params EventType[] eventTypes) => WaitEventsAsync(6.0f, eventTypes);
+
+	public async Task<bool> WaitEventsAsync(float timeout, params EventType[] eventTypes)
+	{
+		if (eventTypes == null || eventTypes.Length == 0) return true;
+		return await WaitAnyAsync(timeout, eventTypes);
+	}
+
+	private async Task<bool> WaitAnyAsync(float timeout, params EventType[] eventTypes)
+	{
+		var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+		foreach (var e in eventTypes) AddWaiter(e, tcs);
+		if (debugMode > 0) Debug.Log(this + " WaitEventAsync " + Utils.ArrayStr(eventTypes));
+		try
 		{
-			if(_selfCharacter.IsDead())
-				yield break;
-			
-			if (timeout > 0f && Time.time - startTime > timeout)
+			if (timeout > 0f)
 			{
-				Debug.LogWarning(this + " timeout! ");
-				yield break;
+				var end = Time.time + timeout;
+				while (!tcs.Task.IsCompleted && Time.time < end)
+					await Task.Yield();
+				if (!tcs.Task.IsCompleted)
+				{
+					Debug.LogWarning(this + " WaitEventAsync timeout! " + Utils.ArrayStr(eventTypes));
+					return false;
+				}
 			}
-			
-			yield return null;
-		} 
+			else
+			{
+				await tcs.Task;
+			}
+			return tcs.Task.Result;
+		}
+		finally
+		{
+			foreach (var e in eventTypes) RemoveWaiter(e, tcs);
+		}
+	}
+
+	private static IEnumerator WaitBridge(Task<bool> task)
+	{
+		while (!task.IsCompleted) yield return null;
+	}
+
+	private void AddWaiter(EventType eventType, TaskCompletionSource<bool> tcs)
+	{
+		if (!_eventWaiters.TryGetValue(eventType, out var list))
+		{
+			list = new List<TaskCompletionSource<bool>>();
+			_eventWaiters[eventType] = list;
+		}
+		list.Add(tcs);
+	}
+
+	private void RemoveWaiter(EventType eventType, TaskCompletionSource<bool> tcs)
+	{
+		if (_eventWaiters.TryGetValue(eventType, out var list))
+			list.Remove(tcs);
+	}
+
+	/// <summary>Appelé quand un clip émet un event : ne débloque QUE les waiters de ce type.</summary>
+	private void RegisterAnimationEvent(EventType eventType)
+	{
+		if (!_eventWaiters.TryGetValue(eventType, out var list) || list.Count == 0) return;
+		if (debugMode > 0) Debug.Log(this + " OnCharacterAnimationEvent " + eventType);
+		foreach (var tcs in list) tcs.TrySetResult(true);
+		list.Clear();
+	}
+
+	private void CompleteAllWaiters(bool result)
+	{
+		foreach (var kv in _eventWaiters)
+		{
+			foreach (var tcs in kv.Value) tcs.TrySetResult(result);
+			kv.Value.Clear();
+		}
+	}
+	#endregion
+
+	/// <summary>Déclenche OnHit() sur le(s) WeaponRenderer de l'arme en main (fallback : tous) — étape 2.</summary>
+	public void NotifyHit()
+	{
+		if (weaponRenderers == null || weaponRenderers.Length == 0) return;
+		var inHand = weaponRenderers.Where(w => w.rpgWeapon == weaponInHand).ToArray();
+		foreach (var wp in (inHand.Length > 0 ? inHand : weaponRenderers))
+			wp.OnHit();
 	}
 
 	// TODO keep for later?
