@@ -1,0 +1,26 @@
+{
+  "nom": "Max",
+  "sexe": "M",
+  "portrait": "",
+  "attributs": {
+    "Strong": 3,
+    "Swift": 0,
+    "Smart": 0,
+    "Solid": 1,
+    "Special": 0
+  },
+  "competences": {
+    "Armes de mêlée": 2,
+    "Armes de poing": 0,
+    "Armes d'épaule": 1,
+    "Discrétion": 0,
+    "Esquive": 1,
+    "Mécanique": 0,
+    "Médecine": 0,
+    "Eloquence": 0,
+    "Connaissances": -1,
+    "Armes lourdes": 1,
+    "Perception": -1,
+    "Esotérisme": 0
+  }
+}
