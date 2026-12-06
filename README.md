@@ -26,7 +26,6 @@ Attributs:		10 points à répartir à la création
 Compétences:	15 points à répartir à la création
 
 	Même valeur que pour les attributs.
-	Attribut associé détermine le niveau maximum.
 
 	Armes de mêlée				Strong		poignard, batte de baseball, katana...
 	Armes de poing				Swift		pistolet...
@@ -40,3 +39,9 @@ Compétences:	15 points à répartir à la création
 	Armes lourdes				Solid		fusil à pompe, lance roquette...
 	Perception					Special		détection d'éléments cachés
 	Esotérisme					Special		objets magiques, sorcellerie
+	
+	
+	
+	
+	
+	
