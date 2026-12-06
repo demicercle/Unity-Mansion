@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unity-Mansion — Créateur de personnage</title>
+<style>
+  :root {
+    --bg: #14121a;
+    --panel: #1f1c2b;
+    --panel-2: #26223a;
+    --ink: #e8e4f5;
+    --muted: #9a92b8;
+    --accent: #c9a227;
+    --accent-2: #7a5fd0;
+    --danger: #d05f5f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", Verdana, sans-serif;
+    line-height: 1.45;
+  }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; color: var(--accent); }
+  h2 { font-size: 1.1rem; margin: 0 0 10px; }
+  .subtitle { color: var(--muted); margin: 0 0 20px; }
+  .identity {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid #353052;
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+  }
+  .identity label { display: inline-flex; align-items: center; gap: 6px; }
+  input[type="text"], select {
+    background: var(--panel-2);
+    color: var(--ink);
+    border: 1px solid #453f6b;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 1rem;
+  }
+  main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section {
+    background: var(--panel);
+    border: 1px solid #353052;
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .points {
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--accent-2);
+    color: #fff;
+    vertical-align: middle;
+  }
+  .points.over { background: var(--danger); }
+  table.cost {
+    border-collapse: collapse;
+    margin: 0 0 14px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  table.cost td, table.cost th {
+    border: 1px solid #353052;
+    padding: 3px 10px;
+    text-align: center;
+  }
+  table.cost th { color: var(--ink); background: var(--panel-2); }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 6px;
+    border-bottom: 1px solid #2c2745;
+  }
+  .row:last-child { border-bottom: none; }
+  .row .info { flex: 1 1 40%; min-width: 180px; }
+  .row .info em { display: block; color: var(--muted); font-size: 0.8rem; font-style: normal; }
+  .row .ctrl { display: flex; align-items: center; gap: 8px; }
+  .circles {
+    font-family: "Courier New", monospace;
+    font-size: 1.05rem;
+    letter-spacing: 2px;
+    white-space: nowrap;
+  }
+  .val { min-width: 2ch; text-align: center; font-weight: 700; }
+  .row .cost { font-size: 0.8rem; color: var(--muted); min-width: 64px; text-align: right; }
+  button {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid #453f6b;
+    background: var(--panel-2);
+    color: var(--ink);
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: 0.35; cursor: not-allowed; }
+  .attr-tag {
+    font-size: 0.72rem;
+    color: #fff;
+    background: var(--accent-2);
+    border-radius: 4px;
+    padding: 1px 6px;
+    margin-left: 6px;
+  }
+  #section-io { margin-top: 20px; }
+  #io-json {
+    width: 100%;
+    background: var(--panel-2);
+    color: var(--ink);
+    border: 1px solid #453f6b;
+    border-radius: 6px;
+    padding: 10px;
+    font-family: "Courier New", monospace;
+    font-size: 0.85rem;
+    resize: vertical;
+  }
+  .io-buttons { display: flex; gap: 10px; margin-top: 10px; }
+  .io-buttons button { width: auto; padding: 6px 16px; }
+  #io-msg { margin: 8px 0 0; font-size: 0.85rem; min-height: 1.2em; }
+  #io-msg.error { color: var(--danger); }
+  #io-msg.ok { color: #6fcf97; }
+  footer {
+    margin-top: 20px;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+
+<h1>Unity-Mansion — Créateur de personnage</h1>
+<p class="subtitle">Feuille de personnage — 10 points d'attributs, 15 points de compétences.</p>
+
+<div class="identity">
+  <label>Nom : <input type="text" id="f-name" placeholder="au choix"></label>
+  <span>Sexe :
+    <label><input type="radio" name="sexe" value="M"> M</label>
+    <label><input type="radio" name="sexe" value="F"> F</label>
+  </span>
+  <label>Portrait :
+    <select id="f-portrait">
+      <option value="">au choix…</option>
+      <option value="🧟">🧟 Zombi</option>
+      <option value="🧛">🧛 Vampire</option>
+      <option value="🧙">🧙 Mage</option>
+      <option value="🧝">🧝 Elfe</option>
+      <option value="🦸">🦸 Héros</option>
+      <option value="👨‍🚀">👨‍🚀 Astronaute</option>
+      <option value="🐺">🐺 Loup-garou</option>
+      <option value="🤠">🤠 Chasseur</option>
+    </select>
+  </label>
+</div>
+
+<main>
+  <section id="section-attributes">
+    <h2>Attributs <span class="points" id="attr-points"></span></h2>
+    <table class="cost">
+      <tr><th>Valeur</th><th>−1</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5 (max)</th></tr>
+      <tr><td>Coût pour améliorer</td><td>1</td><td>1</td><td>1</td><td>2</td><td>2</td><td>3</td><td>max</td></tr>
+    </table>
+    <div id="attr-list"></div>
+  </section>
+
+  <section id="section-skills">
+    <h2>Compétences <span class="points" id="skill-points"></span></h2>
+    <div id="skill-list"></div>
+  </section>
+</main>
+
+<section id="section-io">
+  <h2>Export / Import (JSON)</h2>
+  <textarea id="io-json" rows="8" spellcheck="false" placeholder='Cliquez sur "Exporter" pour générer le JSON, ou collez un JSON ici puis cliquez sur "Importer"'></textarea>
+  <div class="io-buttons">
+    <button id="btn-export" type="button">Exporter</button>
+    <button id="btn-import" type="button">Importer</button>
+  </div>
+  <p id="io-msg"></p>
+</section>
+
+<footer>
+  Cercles pleins ● = valeur atteinte, cercles vides ○ = reste à atteindre (max 5), valeur numérique affichée à droite.
+  Les deux pools sont indépendants : 10 points pour les attributs, 15 points pour les compétences.
+  Le coût d'une amélioration dépend de la valeur actuelle (cf. tableau ci-dessus) ; le bouton « + » est désactivé si les points restants sont insuffisants.
+  Les compétences ne sont pas limitées par un attribut : l'attribut utilisé sera précisé au moment du test.
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var MIN = -1, MAX = 5;
+  var ATTR_BUDGET = 10, SKILL_BUDGET = 15;
+  var STEP_COST = { "-1": 1, "0": 1, "1": 1, "2": 2, "3": 2, "4": 3 };
+  var FILLED = "●", EMPTY = "○";
+
+  var ATTRIBUTES = [
+    { id: "Strong",  desc: "bonus dégâts CaC" },
+    { id: "Swift",   desc: "bonus déplacement" },
+    { id: "Smart",   desc: "bonus XP" },
+    { id: "Solid",   desc: "bonus HP" },
+    { id: "Special", desc: "bonus Karma" }
+  ];
+
+  var SKILLS = [
+    { id: "Armes de mêlée",   desc: "poignard, batte de baseball, katana…" },
+    { id: "Armes de poing",   desc: "pistolet…" },
+    { id: "Armes d'épaule",   desc: "carabine, fusil de chasse…" },
+    { id: "Discrétion",       desc: "furtivité" },
+    { id: "Esquive",          desc: "esquiver une attaque au corps à corps" },
+    { id: "Mécanique",        desc: "crochetage, désamorçage" },
+    { id: "Médecine",         desc: "utiliser un medkit ou autre objet de soin" },
+    { id: "Eloquence",        desc: "(special, contextuel)" },
+    { id: "Connaissances",    desc: "(special, contextuel)" },
+    { id: "Armes lourdes",    desc: "fusil à pompe, lance-roquettes…" },
+    { id: "Perception",       desc: "détection d'éléments cachés" },
+    { id: "Esotérisme",       desc: "objets magiques, sorcellerie" }
+  ];
+
+  var state = {
+    attributes: {},
+    skills: {}
+  };
+  ATTRIBUTES.forEach(function (a) { state.attributes[a.id] = MIN; });
+  SKILLS.forEach(function (s) { state.skills[s.id] = MIN; });
+
+  function costToReach(v) {
+    var c = 0;
+    for (var x = MIN; x < v; x++) { c += STEP_COST[String(x)]; }
+    return c;
+  }
+  function nextCost(v) { return v >= MAX ? Infinity : STEP_COST[String(v)]; }
+  function attrSpent() {
+    return ATTRIBUTES.reduce(function (sum, a) { return sum + costToReach(state.attributes[a.id]); }, 0);
+  }
+  function skillSpent() {
+    return SKILLS.reduce(function (sum, s) { return sum + costToReach(state.skills[s.id]); }, 0);
+  }
+  function circles(v) {
+    var f = Math.max(0, v);
+    var out = "";
+    for (var i = 0; i < MAX; i++) { out += i < f ? FILLED : EMPTY; }
+    return out;
+  }
+
+  function renderPoints() {
+    var aRem = ATTR_BUDGET - attrSpent();
+    var sRem = SKILL_BUDGET - skillSpent();
+    var aEl = document.getElementById("attr-points");
+    var sEl = document.getElementById("skill-points");
+    aEl.textContent = "restants : " + aRem + " / " + ATTR_BUDGET;
+    aEl.className = "points" + (aRem < 0 ? " over" : "");
+    sEl.textContent = "restants : " + sRem + " / " + SKILL_BUDGET;
+    sEl.className = "points" + (sRem < 0 ? " over" : "");
+  }
+
+  function renderAttributes() {
+    var host = document.getElementById("attr-list");
+    var remaining = ATTR_BUDGET - attrSpent();
+    host.innerHTML = "";
+    ATTRIBUTES.forEach(function (a) {
+      var v = state.attributes[a.id];
+      var nc = nextCost(v);
+      var row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML =
+        '<div class="info"><strong>' + a.id + "</strong><em>" + a.desc + "</em></div>" +
+        '<div class="ctrl">' +
+          '<button data-kind="attr" data-id="' + a.id + '" data-d="-1"' + (v <= MIN ? " disabled" : "") + ">−</button>" +
+          '<span class="circles">' + circles(v) + '</span>' +
+          '<span class="val">' + v + "</span>" +
+          '<button data-kind="attr" data-id="' + a.id + '" data-d="1"' + (v >= MAX || nc > remaining ? " disabled" : "") + ">+</button>" +
+        "</div>" +
+        '<div class="cost">' + (v >= MAX ? "max" : "prochain : " + nc) + "</div>";
+      host.appendChild(row);
+    });
+  }
+
+  function renderSkills() {
+    var host = document.getElementById("skill-list");
+    var remaining = SKILL_BUDGET - skillSpent();
+    host.innerHTML = "";
+    SKILLS.forEach(function (s) {
+      var v = state.skills[s.id];
+      var nc = nextCost(v);
+      var row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML =
+        '<div class="info"><strong>' + s.id + "</strong><em>" + s.desc + "</em></div>" +
+        '<div class="ctrl">' +
+          '<button data-kind="skill" data-id="' + s.id + '" data-d="-1"' + (v <= MIN ? " disabled" : "") + ">−</button>" +
+          '<span class="circles">' + circles(v) + '</span>' +
+          '<span class="val">' + v + "</span>" +
+          '<button data-kind="skill" data-id="' + s.id + '" data-d="1"' + (v >= MAX || nc > remaining ? " disabled" : "") + ">+</button>" +
+        "</div>" +
+        '<div class="cost">' + (v >= MAX ? "max" : "prochain : " + nc) + "</div>";
+      host.appendChild(row);
+    });
+  }
+
+  function render() {
+    renderPoints();
+    renderAttributes();
+    renderSkills();
+  }
+
+  function changeAttribute(id, d) {
+    var old = state.attributes[id];
+    var next = old + d;
+    if (next < MIN || next > MAX) return;
+    if (attrSpent() - costToReach(old) + costToReach(next) > ATTR_BUDGET) return;
+    state.attributes[id] = next;
+    render();
+  }
+
+  function changeSkill(id, d) {
+    var old = state.skills[id];
+    var next = old + d;
+    if (next < MIN || next > MAX) return;
+    if (skillSpent() - costToReach(old) + costToReach(next) > SKILL_BUDGET) return;
+    state.skills[id] = next;
+    render();
+  }
+
+  function ioMsg(text, isError) {
+    var m = document.getElementById("io-msg");
+    m.textContent = text;
+    m.className = isError ? "error" : "ok";
+  }
+
+  function exportJSON() {
+    var sexe = document.querySelector('input[name="sexe"]:checked');
+    var data = {
+      nom: document.getElementById("f-name").value,
+      sexe: sexe ? sexe.value : null,
+      portrait: document.getElementById("f-portrait").value,
+      attributs: {},
+      competences: {}
+    };
+    ATTRIBUTES.forEach(function (a) { data.attributs[a.id] = state.attributes[a.id]; });
+    SKILLS.forEach(function (s) { data.competences[s.id] = state.skills[s.id]; });
+    document.getElementById("io-json").value = JSON.stringify(data, null, 2);
+    ioMsg("Export effectué.", false);
+  }
+
+  function isInt(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v; }
+
+  function importJSON() {
+    var data;
+    try {
+      data = JSON.parse(document.getElementById("io-json").value);
+    } catch (e) {
+      ioMsg("JSON invalide : " + e.message, true);
+      return;
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      ioMsg("Format invalide : objet attendu.", true);
+      return;
+    }
+    var attrs = data.attributs || {};
+    var skills = data.competences || {};
+    var newAttr = {};
+    var newSkill = {};
+    var i;
+    for (i = 0; i < ATTRIBUTES.length; i++) {
+      var a = ATTRIBUTES[i].id;
+      if (!isInt(attrs[a]) || attrs[a] < MIN || attrs[a] > MAX) {
+        ioMsg("Attribut invalide : " + a, true);
+        return;
+      }
+      newAttr[a] = attrs[a];
+    }
+    var aSpent = 0;
+    for (i = 0; i < ATTRIBUTES.length; i++) { aSpent += costToReach(newAttr[ATTRIBUTES[i].id]); }
+    if (aSpent > ATTR_BUDGET) {
+      ioMsg("Trop de points d'attributs (" + aSpent + " / " + ATTR_BUDGET + ").", true);
+      return;
+    }
+    for (i = 0; i < SKILLS.length; i++) {
+      var s = SKILLS[i];
+      if (!isInt(skills[s.id]) || skills[s.id] < MIN || skills[s.id] > MAX) {
+        ioMsg("Compétence invalide : " + s.id, true);
+        return;
+      }
+      newSkill[s.id] = skills[s.id];
+    }
+    var sSpent = 0;
+    for (i = 0; i < SKILLS.length; i++) { sSpent += costToReach(newSkill[SKILLS[i].id]); }
+    if (sSpent > SKILL_BUDGET) {
+      ioMsg("Trop de points de compétences (" + sSpent + " / " + SKILL_BUDGET + ").", true);
+      return;
+    }
+    state.attributes = newAttr;
+    state.skills = newSkill;
+    document.getElementById("f-name").value = typeof data.nom === "string" ? data.nom : "";
+    document.getElementById("f-portrait").value = typeof data.portrait === "string" ? data.portrait : "";
+    var radios = document.querySelectorAll('input[name="sexe"]');
+    for (i = 0; i < radios.length; i++) {
+      radios[i].checked = radios[i].value === data.sexe;
+    }
+    render();
+    ioMsg("Import effectué.", false);
+  }
+
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-kind]");
+    if (!btn || btn.disabled) return;
+    var d = parseInt(btn.getAttribute("data-d"), 10);
+    if (btn.getAttribute("data-kind") === "attr") {
+      changeAttribute(btn.getAttribute("data-id"), d);
+    } else {
+      changeSkill(btn.getAttribute("data-id"), d);
+    }
+  });
+
+  document.getElementById("btn-export").addEventListener("click", exportJSON);
+  document.getElementById("btn-import").addEventListener("click", importJSON);
+
+  render();
+})();
+</script>
+
+</body>
+</html>
