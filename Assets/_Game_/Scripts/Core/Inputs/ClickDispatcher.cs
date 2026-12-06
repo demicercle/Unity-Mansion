@@ -50,7 +50,7 @@ public class ClickDispatcher
 	/// <summary>Navigation ou interaction sans cible (fallback navigation de l'ancien code).</summary>
 	public static bool IsNavigationLike(in MousePick pick) =>
 		pick.kind == MousePick.Navigation ||
-		(pick.kind == MousePick.Interaction && !pick.character && !pick.prop && !pick.attackable);
+		(pick.kind == MousePick.Interaction && !pick.character && !pick.prop && pick.attackable == null); // IAttackable = interface, pas d'opérateur bool implicite Unity
 }
 
 // --- handlers (ajoutés dans GameInput.Awake dans cet ordre = priorité) ---
@@ -76,7 +76,7 @@ public class PropClickHandler : IClickHandler
 
 public class AttackableClickHandler : IClickHandler
 {
-	public bool CanHandle(in MousePick pick, in ClickActions a) => pick.kind == MousePick.Interaction && !pick.character && !pick.prop && pick.attackable;
+	public bool CanHandle(in MousePick pick, in ClickActions a) => pick.kind == MousePick.Interaction && !pick.character && !pick.prop && pick.attackable != null;
 	public void Handle(in MousePick pick, in ClickActions a) => a.clickAttackable(pick.attackable);
 }
 
