@@ -1,0 +1,26 @@
+{
+  "nom": "Khalid",
+  "sexe": "M",
+  "portrait": "",
+  "attributs": {
+    "Strong": 1,
+    "Swift": 1,
+    "Smart": 2,
+    "Solid": 1,
+    "Special": 0
+  },
+  "competences": {
+    "Armes de mêlée": 0,
+    "Armes de poing": 1,
+    "Armes d'épaule": 0,
+    "Discrétion": 0,
+    "Esquive": 0,
+    "Mécanique": 0,
+    "Médecine": 2,
+    "Eloquence": 0,
+    "Connaissances": 0,
+    "Armes lourdes": 0,
+    "Perception": 0,
+    "Esotérisme": 0
+  }
+}

@@ -8,6 +8,16 @@ using Random = UnityEngine.Random;
 [CreateAssetMenu(fileName = "WeaponData", menuName = "WeaponData", order = 0)]
 public class WeaponData : ScriptableObject
 {
+	public enum WeaponKind
+	{
+		Undefined,
+		MeleeLight,
+		MeleeHeavy,
+		RangeHand,
+		RangeShoulder,
+		RangeHeavy
+	}
+
 	public static int debugMode => CharacterEntity.debugAim;
 	
 	[System.Serializable]
@@ -30,13 +40,33 @@ public class WeaponData : ScriptableObject
 
 	public static event System.Action<WeaponData> onWeaponChanged; 
 	
-	public int GetHitChance() => hitChance;
+	public int GetMinDamage() => minDamage;
+	public int GetMaxDamage() => maxDamage;
 	
 	[Header("Combat")]
+	[SerializeField] private WeaponKind weaponKind = WeaponKind.Undefined;
+	public WeaponKind GetWeaponKind() => weaponKind;
 	[Range(1, 20)] [SerializeField] private int hitChance = 10;
 	[Range(1, 12)] [SerializeField] private int minDamage = 1;
 	[Range(1, 12)] [SerializeField] private int maxDamage = 1;
 	[SerializeField] private AnimationCurve damageCurve = AnimationCurve.Linear(0, 0, 1, 1);
+
+	public int GetHitChance(CharacterData stats)
+	{
+		if (stats)
+		{
+			switch (weaponKind)
+			{
+				case WeaponKind.MeleeLight: return hitChance + Mathf.Max(stats.Strong, stats.Swift) + stats.MeleeWeapon; 
+				case WeaponKind.MeleeHeavy: return hitChance + stats.Strong + stats.MeleeWeapon;
+				case WeaponKind.RangeHand: return hitChance + stats.Swift + stats.HandWeapon;
+				case WeaponKind.RangeShoulder: return hitChance + Mathf.Max(stats.Strong, stats.Swift) + stats.ShoulderWeapon;
+				case WeaponKind.RangeHeavy: return hitChance + stats.Solid + stats.HeavyWeapon;
+			}
+		}
+		
+		return hitChance;
+	}
 	
 	public int RollDamage(float result)
 	{

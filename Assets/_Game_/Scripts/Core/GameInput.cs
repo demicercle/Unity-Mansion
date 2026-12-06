@@ -1165,6 +1165,19 @@ public class GameInput : MonoBehaviour
 		mouseOverPortrait = index;
 	}
 
+	public void OnRightClickPortrait(int partyIndex)
+	{
+		GameCanvas.Instance.ShowCharacterSheet(partyIndex);
+	}
+
+	public bool EscapePressedThisFrame() => inputSystem.Player.Escape.WasPressedThisFrame();
+
+	public bool CharacterSheetKeyPressedThisFrame()
+	{
+		var keyboard = UnityEngine.InputSystem.Keyboard.current;
+		return keyboard != null && keyboard.cKey.wasPressedThisFrame;
+	}
+
 	public void OnClickPortrait(int partyIndex)
 	{
 		if (itemToUse && selectedCharacter)

@@ -18,6 +18,26 @@ MonoBehaviour:
   maxActions: 1
   maxMovePoints: 8
   runActionExtraMovePoints: 8
-  dodgeChance: 5
-  stealthValue: 0.33
-  maxHealth: 7
+  dodgeChance: 4
+  stealthValue: 0.15
+  maxHealth: 8
+  jsonFile: {fileID: 9100000, guid: 57ad444a742e42dc85a10e90a20ab311, type: 2}
+  Strong: 1
+  Swift: 1
+  Smart: 2
+  Solid: 1
+  Special: 0
+  MeleeWeapon: 0
+  HandWeapon: 1
+  ShoulderWeapon: 0
+  HeavyWeapon: 0
+  Discretion: 0
+  Dodge: 0
+  Mecanique: 0
+  Medecine: 2
+  Eloquence: 0
+  Connaissances: 0
+  Perception: 0
+  Esoterisme: 0
+  karma: 0
+  xpBonus: 0.1

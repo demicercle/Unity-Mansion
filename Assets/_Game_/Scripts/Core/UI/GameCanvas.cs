@@ -36,6 +36,8 @@ public class GameCanvas : MonoBehaviour
 	//[SerializeField] private Button buttonActionDefend;
 	[Header("Portraits")]
 	[SerializeField] private CharacterPortrait[] portraits;
+	[Header("Character Sheet")]
+	[SerializeField] private CharacterSheet characterSheet;
 	[Header("Inventory")]
 	[SerializeField] private InventoryPanel inventoryPanel;
 	[SerializeField] private RawImage itemCursorImage;
@@ -103,6 +105,8 @@ public class GameCanvas : MonoBehaviour
 			portraits[i].gameObject.SetActive(false);
 		
 		canvasScaler = GetComponent<CanvasScaler>();
+		
+		if (!characterSheet) characterSheet = GetComponentInChildren<CharacterSheet>(true);
 		
 		floatingText.gameObject.SetActive(false);
 		
@@ -202,6 +206,12 @@ public class GameCanvas : MonoBehaviour
 	private void LateUpdate()
 	{
 		UpdateSelectables(); // TODO with events
+
+		if (gameInput.CharacterSheetKeyPressedThisFrame()
+		    && CharacterSelection.TryGetSelectedCharacter(out var sheetCharacter) && sheetCharacter)
+		{
+			ShowCharacterSheet(sheetCharacter.GetPartyIndex());
+		}
 
 		currentDraggedItem = gameInput.GetDraggedItem();
 		if (!currentDraggedItem) currentDraggedItem = gameInput.GetItemToUse();
@@ -342,6 +352,15 @@ public class GameCanvas : MonoBehaviour
 	private void ClickEndTurn() => gameTurnManager.TryEndPlayerTurn(false);
 
 	private void ClickNextCharacter() => CharacterSelection.SelectNextCharacter(true);
+
+	public void ShowCharacterSheet(int partyIndex)
+	{
+		if (!characterSheet) characterSheet = GetComponentInChildren<CharacterSheet>(true);
+		if (characterSheet && CharacterEntity.TryGetPartyCharacter(partyIndex, out var character))
+		{
+			characterSheet.Show(character);
+		}
+	}
 
 	private void UpdatePortraits()
 	{

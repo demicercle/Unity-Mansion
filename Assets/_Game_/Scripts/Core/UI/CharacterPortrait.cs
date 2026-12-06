@@ -21,6 +21,11 @@ public class CharacterPortrait : MonoBehaviour, IPointerClickHandler, IPointerEn
 	
 	public void OnPointerClick(PointerEventData eventData)
 	{
+		if (eventData.button == PointerEventData.InputButton.Right)
+		{
+			GameInput.Instance.OnRightClickPortrait(GetIndex());
+			return;
+		}
 		GameInput.Instance.OnClickPortrait(GetIndex());
 	}
 

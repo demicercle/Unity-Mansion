@@ -1,0 +1,26 @@
+{
+  "nom": "Sarah",
+  "sexe": "F",
+  "portrait": "",
+  "attributs": {
+    "Strong": 0,
+    "Swift": 3,
+    "Smart": 1,
+    "Solid": 0,
+    "Special": 0
+  },
+  "competences": {
+    "Armes de mêlée": 1,
+    "Armes de poing": 0,
+    "Armes d'épaule": 0,
+    "Discrétion": 1,
+    "Esquive": 1,
+    "Mécanique": 0,
+    "Médecine": 0,
+    "Eloquence": 0,
+    "Connaissances": 0,
+    "Armes lourdes": 0,
+    "Perception": 0,
+    "Esotérisme": 0
+  }
+}

@@ -16,8 +16,28 @@ MonoBehaviour:
   portraitTexture: {fileID: 2800000, guid: f6cae2d24782a764eb27d311282a79a4, type: 3}
   faction: 1
   maxActions: 1
-  maxMovePoints: 9
+  maxMovePoints: 10
   runActionExtraMovePoints: 9
-  dodgeChance: 9
-  stealthValue: 0.33
-  maxHealth: 6
+  dodgeChance: 7
+  stealthValue: 0.3
+  maxHealth: 7
+  jsonFile: {fileID: 9100000, guid: ad76cd32dbaf43709d78d634d78e6264, type: 2}
+  Strong: 0
+  Swift: 3
+  Smart: 1
+  Solid: 0
+  Special: 0
+  MeleeWeapon: 1
+  HandWeapon: 0
+  ShoulderWeapon: 0
+  HeavyWeapon: 0
+  Discretion: 1
+  Dodge: 1
+  Mecanique: 0
+  Medecine: 0
+  Eloquence: 0
+  Connaissances: 0
+  Perception: 0
+  Esoterisme: 0
+  karma: 0
+  xpBonus: 0.05
