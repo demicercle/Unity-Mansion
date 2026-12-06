@@ -1483,4 +1483,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 
 		return result;
 	}
+
+	public int GetDamageMin() => GetCurrentWeapon().GetMinDamage();
+	public int GetDamageMax() => GetCurrentWeapon().GetMaxDamage();
 }

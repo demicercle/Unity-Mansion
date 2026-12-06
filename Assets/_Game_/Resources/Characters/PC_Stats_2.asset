@@ -19,5 +19,5 @@ MonoBehaviour:
   maxMovePoints: 7
   runActionExtraMovePoints: 7
   dodgeChance: 7
-  stealthValue: 0.33
+  stealthValue: 0.07
   maxHealth: 9

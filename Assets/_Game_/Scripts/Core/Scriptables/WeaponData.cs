@@ -37,6 +37,9 @@ public class WeaponData : ScriptableObject
 	[Range(1, 12)] [SerializeField] private int minDamage = 1;
 	[Range(1, 12)] [SerializeField] private int maxDamage = 1;
 	[SerializeField] private AnimationCurve damageCurve = AnimationCurve.Linear(0, 0, 1, 1);
+
+	public int GetMinDamage() => minDamage;
+	public int GetMaxDamage() => maxDamage;
 	
 	public int RollDamage(float result)
 	{
