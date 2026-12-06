@@ -1373,6 +1373,7 @@ MonoBehaviour:
   - {fileID: 8220963819544768166}
   - {fileID: 7065432088968431706}
   - {fileID: 2280009399605630937}
+  characterSheet: {fileID: 0}
   inventoryPanel: {fileID: 2398437629576074096}
   itemCursorImage: {fileID: 6692672816484174597}
   cursorText: {fileID: 4676958143716694364}

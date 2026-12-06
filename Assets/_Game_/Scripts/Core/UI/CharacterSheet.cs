@@ -109,11 +109,14 @@ public class CharacterSheet : MonoBehaviour
 				character.GetCurrentHealth() + "/" + character.GetMaxHealth(),
 				Mathf.RoundToInt(character.GetXPBonus() * 100) + "%",
 				character.GetMaxMovePoints().ToString("N0"),
-				character.GetStealth().ToString("N2"),
+				Mathf.RoundToInt(character.GetStealth() * 100) + "%",
 				character.GetDodgeChance().ToString(),
-				character.GetKarma().ToString()
+				character.GetKarma().ToString(),
+				// TODO character.GetHitChance(), 
+				// TODO character.GetWeaponDamageMin() + "-" + character.GetWeaponDamageMax()
 			};
-			var names = new[] { "Health", "XP Bonus", "Movement Rate", "Stealth Value", "Dodge Chance", "Karma" };
+			
+			var names = new[] { "Health", "XP Bonus", "Movement", "Stealth", "Dodge Chance", "Karma", "Hit Chance", "Damage" };
 
 			var index = 0;
 			foreach (Transform row in statsPanel)
