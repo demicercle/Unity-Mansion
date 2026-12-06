@@ -46,6 +46,7 @@ public class GameInput : MonoBehaviour
 
 	private readonly MousePicker picker = new MousePicker(); // étape 1 : picking souris une fois par frame
 	private readonly CursorController cursorController = new CursorController(); // étape 2 : règles de curseur ordonnées
+	private readonly ClickDispatcher clickDispatcher = new ClickDispatcher(); // étape 3 : chaîne de handlers de clic
 	
 	// Raycast result 0=None, 1=Navigation, 2=Character (or Prop)
 	public int CursorRaycast(out RaycastHit outRaycast, Camera cam = null)
@@ -139,6 +140,15 @@ public class GameInput : MonoBehaviour
 		cursorController.AddRule(new UseItemCursorRule());
 		cursorController.AddRule(new MouseOverItemCursorRule());
 		cursorController.AddRule(new PortraitCursorRule());
+
+		// étape 3 : handlers de clic, dans l'ordre de priorité (équivalent de l'ancien dispatch if/else de OnInputLeftClick)
+		clickDispatcher.ClearHandlers();
+		clickDispatcher.AddHandler(new AimClickHandler());
+		clickDispatcher.AddHandler(new CharacterClickHandler());
+		clickDispatcher.AddHandler(new PropClickHandler());
+		clickDispatcher.AddHandler(new AttackableClickHandler());
+		clickDispatcher.AddHandler(new UseItemAtHandler());
+		clickDispatcher.AddHandler(new NavigationClickHandler());
 	}
 	
 	private void OnEnable()
@@ -762,58 +772,18 @@ public class GameInput : MonoBehaviour
 			if (!mouseOverViewport) return;
 			
 			var pick = picker.Pick(NewPickContext()); // même pick que le hover de la frame : plus de 2e raycast
-			var raycastResult = pick.kind;
-			var hit = pick.hit;
-			if (raycastResult == CursorRaycastResult_Aim)
+			clickDispatcher.Dispatch(pick, new ClickActions
 			{
-				if (selectedCharacter && CanAssignOnClick(selectedCharacter))
-				{
-					ClickAiming(pick.aimHit);
-					raycastResult = CursorRaycastResult_None;
-				}
-			}
-			else if (raycastResult == CursorRaycastResult_Interaction)
-			{
-				if (hit.collider.TryGetComponent(out CharacterEntity clickedCharacter)) // click character
-				{
-					raycastResult = CursorRaycastResult_None; // ClickCharacter no navigation
-					ClickCharacter(clickedCharacter);
-				}
-
-				else if (hit.collider.TryGetComponent(out PropComponent clickedProp)) // click prop
-				{
-					raycastResult = CursorRaycastResult_None; // ClickProp no navigation
-					ClickProp(clickedProp);
-				}
-				
-				else if (hit.collider.TryGetComponent(out IAttackable attackable)) // click destructible? TODO
-				{
-					raycastResult = CursorRaycastResult_None; // ClickAttackable no navigation
-					ClickAttackable(attackable);
-				}
-
-				else
-				{
-					raycastResult = CursorRaycastResult_Navigation; // very important: fallback to navigation
-				}
-			}
-			
-			if (raycastResult == CursorRaycastResult_Navigation) // click navigation
-			{
-				if (selectedCharacter && itemToUse)
-				{
-					if (itemToUse.CanBeUsedAt(hit.point) && selectedCharacter.CanUseItem(itemToUse))
-					{
-						selectedCharacter.Routines.AssignUseItemAt(itemToUse, hit.point);
-						SetItemToUse(null, false);
-					}
-				}
-
-				else
-				{
-					ClickNavigation(hit.point);
-				}
-			}
+				selectedCharacter = selectedCharacter,
+				itemToUse = itemToUse,
+				canAssignOnClick = CanAssignOnClick,
+				clickAiming = ClickAiming,
+				clickCharacter = ClickCharacter,
+				clickProp = ClickProp,
+				clickAttackable = ClickAttackable,
+				clickNavigation = ClickNavigation,
+				clearItemToUse = () => SetItemToUse(null, false)
+			});
 		}
 
 		leftClickValue = ctxValue;
