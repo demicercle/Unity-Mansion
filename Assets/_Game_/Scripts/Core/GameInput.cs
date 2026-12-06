@@ -35,7 +35,6 @@ public class GameInput : MonoBehaviour
 	[Header("Camera Control")]
 	[SerializeField] [Range(0f, 360f)] private float orbitSpeedAngle = 180f;
 
-	private float OrbitInertia => CameraSettings.DefaultSettings.orbitInertia;
 	[SerializeField] private bool orbitCameraFromCenterScreen = false;
 	[SerializeField] private bool orbitCameraY = false;
 	[SerializeField] private bool flattenShootOnGround = false;
@@ -47,6 +46,7 @@ public class GameInput : MonoBehaviour
 	private readonly MousePicker picker = new MousePicker(); // étape 1 : picking souris une fois par frame
 	private readonly CursorController cursorController = new CursorController(); // étape 2 : règles de curseur ordonnées
 	private readonly ClickDispatcher clickDispatcher = new ClickDispatcher(); // étape 3 : chaîne de handlers de clic
+	private readonly CameraInputController cameraInput = new CameraInputController(); // étape 4 : caméra (move/orbit/pan/zoom)
 	
 	// Raycast result 0=None, 1=Navigation, 2=Character (or Prop)
 	public int CursorRaycast(out RaycastHit outRaycast, Camera cam = null)
@@ -99,17 +99,14 @@ public class GameInput : MonoBehaviour
 	private Collider lastMouseOverObject;
 	private Vector3 lastNavPosition;
 	private bool mouseOverChanged;
-	private bool mouseDown, orbitWithInputs;
-	private Vector2 orbitAxis;
-	private Vector2 orbitDelta;
+	private bool mouseDown;
 	private float leftClickValue, rightClickValue, ctxValue;
 	private bool hasNoActionsCursor;
 	private bool hasFocus;
 	private Vector2 mousePosition;
 	private Vector2 lastClickPosition;
 	private Vector2 lastMousePosition;
-	private Vector2 middleClickMousePosition;
-	private bool holdMiddleClick, mouseHasMoved, mouseOverViewport;
+	private bool mouseHasMoved, mouseOverViewport;
 	private InputSystem_Actions inputSystem;
 	private bool inputEnabled;
 	private CursorType currentCursor;
@@ -149,6 +146,11 @@ public class GameInput : MonoBehaviour
 		clickDispatcher.AddHandler(new AttackableClickHandler());
 		clickDispatcher.AddHandler(new UseItemAtHandler());
 		clickDispatcher.AddHandler(new NavigationClickHandler());
+
+		// étape 4 : réglages caméra copiés dans le controller
+		cameraInput.orbitSpeedAngle = orbitSpeedAngle;
+		cameraInput.orbitCameraFromCenterScreen = orbitCameraFromCenterScreen;
+		cameraInput.orbitCameraY = orbitCameraY;
 	}
 	
 	private void OnEnable()
@@ -269,7 +271,7 @@ public class GameInput : MonoBehaviour
 			mouseDown = inputSystem.UI.Click.IsPressed();
 			
 			Cursor.lockState = CursorLockMode.Confined;
-			Cursor.visible = !holdMiddleClick;
+			Cursor.visible = !cameraInput.HoldMiddleClick;
 
 			if (inputSystem.Player.Escape.WasPressedThisFrame())
 			{
@@ -298,86 +300,18 @@ public class GameInput : MonoBehaviour
 				}
 			}
 		
-			if (inputSystem.Player.Move.IsPressed())
+			cameraInput.Update(new CameraInputContext
 			{
-				cameraPivot.MoveFromInput(inputSystem.Player.Move.ReadValue<Vector2>() * Time.unscaledDeltaTime);
-			}
-
-			if (inputSystem.Player.MiddleClick.WasReleasedThisFrame())
-			{
-				holdMiddleClick = false;
-			}
-			
-			if (inputSystem.Player.MiddleClick.WasPressedThisFrame())
-			{
-				holdMiddleClick = true;
-				middleClickMousePosition = mousePosition;
-				if(debugMode > 0) Debug.Log(this + " middleClickMousePosition=" + middleClickMousePosition);
-			}
+				inputSystem = inputSystem,
+				mousePosition = mousePosition,
+				cameraPivot = cameraPivot,
+				debugMode = debugMode,
+				markMouseMoved = () => mouseHasMoved = true
+			});
 
 			if (inputSystem.Player.HighlightObjects.IsPressed())
 			{
 				OutlineRenderer.ForceHightlight();
-			}
-
-			orbitAxis = inputSystem.Player.Orbit.ReadValue<Vector2>();
-			orbitWithInputs = (orbitAxis.magnitude+orbitDelta.magnitude) >= Consts.MinMagnitude;
-			
-			if (orbitWithInputs)
-			{
-				orbitDelta.x = OrbitInertia <= 0 ? orbitAxis.x : Mathf.Lerp(orbitDelta.x, orbitAxis.x, Time.unscaledDeltaTime * OrbitInertia);
-				orbitDelta.y = OrbitInertia <= 0 ? orbitAxis.y :Mathf.Lerp(orbitDelta.y, orbitAxis.y, Time.unscaledDeltaTime * OrbitInertia);
-				
-				if(debugMode > 1)
-					Debug.Log(this + " orbitDelta=" + orbitDelta + " orbitAxis=" + orbitAxis);
-				
-				if (!holdMiddleClick)
-				{
-					cameraPivot.Orbit(orbitDelta.x, orbitDelta.y, Time.unscaledDeltaTime * orbitSpeedAngle);
-				}
-			}
-			
-			if (holdMiddleClick)
-			{
-				if (orbitCameraFromCenterScreen)
-				{
-					orbitDelta.x = Screen.width / 2f - mousePosition.x;
-				}
-				else
-				{
-					orbitDelta.x = (middleClickMousePosition - mousePosition).x;
-				}
-				
-				orbitDelta.y = 0;
-				
-				if (orbitCameraY)
-				{
-//						Debug.Log(this + " try orbit " + deltaX + " " + deltaY);
-					if (Mathf.Abs(orbitDelta.x) > Mathf.Abs(orbitDelta.y))
-					{
-						orbitDelta.x = 0;
-
-						if (orbitCameraFromCenterScreen)
-						{
-							orbitDelta.y = Screen.height / 2f - mousePosition.y;
-						}
-						else
-						{
-							orbitDelta.y = (middleClickMousePosition - mousePosition).y;
-						}
-					}
-				}
-				
-				orbitDelta.x /= Screen.width;
-				orbitDelta.y /= Screen.height;
-				cameraPivot.Orbit(orbitDelta.x, orbitDelta.y);
-				
-				mouseHasMoved = true;
-				//cameraPivot.OrbitDrag((middleClickMousePosition - mousePosition) * Time.unscaledDeltaTime);
-			}
-			else
-			{
-				cameraPivot.TryPanWithMouse(mousePosition, Time.unscaledDeltaTime);
 			}
 		}
 		else
@@ -387,9 +321,9 @@ public class GameInput : MonoBehaviour
 			Cursor.SetCursor(null,default,default);
 		}
 		
-		debugString = mousePosition.ToString() + " " + (int)leftClickValue + (int)(holdMiddleClick?1:0) + (int)rightClickValue;
+		debugString = mousePosition.ToString() + " " + (int)leftClickValue + (int)(cameraInput.HoldMiddleClick?1:0) + (int)rightClickValue;
 
-		if (hasFocus && mouseOverViewport && !holdMiddleClick)
+		if (hasFocus && mouseOverViewport && !cameraInput.HoldMiddleClick)
 		{
 			currentPick = picker.Pick(NewPickContext());
 			var hit = currentPick.hit;
@@ -672,7 +606,7 @@ public class GameInput : MonoBehaviour
 	
 	private void OnInputCameraZoom(CallbackContext ctx)
 	{
-		if (hasFocus) cameraPivot.Zoom(-ctx.ReadValue<Vector2>().y);
+		cameraInput.OnZoom(ctx, hasFocus, cameraPivot);
 	}
 	
 	private void OnInputFocusSelected(CallbackContext ctx)
