@@ -121,6 +121,23 @@
     padding: 1px 6px;
     margin-left: 6px;
   }
+  #section-io { margin-top: 20px; }
+  #io-json {
+    width: 100%;
+    background: var(--panel-2);
+    color: var(--ink);
+    border: 1px solid #453f6b;
+    border-radius: 6px;
+    padding: 10px;
+    font-family: "Courier New", monospace;
+    font-size: 0.85rem;
+    resize: vertical;
+  }
+  .io-buttons { display: flex; gap: 10px; margin-top: 10px; }
+  .io-buttons button { width: auto; padding: 6px 16px; }
+  #io-msg { margin: 8px 0 0; font-size: 0.85rem; min-height: 1.2em; }
+  #io-msg.error { color: var(--danger); }
+  #io-msg.ok { color: #6fcf97; }
   footer {
     margin-top: 20px;
     color: var(--muted);
@@ -169,6 +186,16 @@
     <div id="skill-list"></div>
   </section>
 </main>
+
+<section id="section-io">
+  <h2>Export / Import (JSON)</h2>
+  <textarea id="io-json" rows="8" spellcheck="false" placeholder='Cliquez sur "Exporter" pour générer le JSON, ou collez un JSON ici puis cliquez sur "Importer"'></textarea>
+  <div class="io-buttons">
+    <button id="btn-export" type="button">Exporter</button>
+    <button id="btn-import" type="button">Importer</button>
+  </div>
+  <p id="io-msg"></p>
+</section>
 
 <footer>
   Cercles pleins ● = valeur atteinte, cercles vides ○ = reste à atteindre (max 5), valeur numérique affichée à droite.
@@ -332,6 +359,90 @@
     render();
   }
 
+  function ioMsg(text, isError) {
+    var m = document.getElementById("io-msg");
+    m.textContent = text;
+    m.className = isError ? "error" : "ok";
+  }
+
+  function exportJSON() {
+    var sexe = document.querySelector('input[name="sexe"]:checked');
+    var data = {
+      nom: document.getElementById("f-name").value,
+      sexe: sexe ? sexe.value : null,
+      portrait: document.getElementById("f-portrait").value,
+      attributs: {},
+      competences: {}
+    };
+    ATTRIBUTES.forEach(function (a) { data.attributs[a.id] = state.attributes[a.id]; });
+    SKILLS.forEach(function (s) { data.competences[s.id] = state.skills[s.id]; });
+    document.getElementById("io-json").value = JSON.stringify(data, null, 2);
+    ioMsg("Export effectué.", false);
+  }
+
+  function isInt(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v; }
+
+  function importJSON() {
+    var data;
+    try {
+      data = JSON.parse(document.getElementById("io-json").value);
+    } catch (e) {
+      ioMsg("JSON invalide : " + e.message, true);
+      return;
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      ioMsg("Format invalide : objet attendu.", true);
+      return;
+    }
+    var attrs = data.attributs || {};
+    var skills = data.competences || {};
+    var newAttr = {};
+    var newSkill = {};
+    var i;
+    for (i = 0; i < ATTRIBUTES.length; i++) {
+      var a = ATTRIBUTES[i].id;
+      if (!isInt(attrs[a]) || attrs[a] < MIN || attrs[a] > MAX) {
+        ioMsg("Attribut invalide : " + a, true);
+        return;
+      }
+      newAttr[a] = attrs[a];
+    }
+    var aSpent = 0;
+    for (i = 0; i < ATTRIBUTES.length; i++) { aSpent += costToReach(newAttr[ATTRIBUTES[i].id]); }
+    if (aSpent > ATTR_BUDGET) {
+      ioMsg("Trop de points d'attributs (" + aSpent + " / " + ATTR_BUDGET + ").", true);
+      return;
+    }
+    for (i = 0; i < SKILLS.length; i++) {
+      var s = SKILLS[i];
+      if (!isInt(skills[s.id]) || skills[s.id] < MIN || skills[s.id] > MAX) {
+        ioMsg("Compétence invalide : " + s.id, true);
+        return;
+      }
+      if (skills[s.id] > newAttr[s.attr]) {
+        ioMsg(s.id + " dépasse son attribut associé (" + s.attr + " = " + newAttr[s.attr] + ").", true);
+        return;
+      }
+      newSkill[s.id] = skills[s.id];
+    }
+    var sSpent = 0;
+    for (i = 0; i < SKILLS.length; i++) { sSpent += costToReach(newSkill[SKILLS[i].id]); }
+    if (sSpent > SKILL_BUDGET) {
+      ioMsg("Trop de points de compétences (" + sSpent + " / " + SKILL_BUDGET + ").", true);
+      return;
+    }
+    state.attributes = newAttr;
+    state.skills = newSkill;
+    document.getElementById("f-name").value = typeof data.nom === "string" ? data.nom : "";
+    document.getElementById("f-portrait").value = typeof data.portrait === "string" ? data.portrait : "";
+    var radios = document.querySelectorAll('input[name="sexe"]');
+    for (i = 0; i < radios.length; i++) {
+      radios[i].checked = radios[i].value === data.sexe;
+    }
+    render();
+    ioMsg("Import effectué.", false);
+  }
+
   document.addEventListener("click", function (e) {
     var btn = e.target.closest("button[data-kind]");
     if (!btn || btn.disabled) return;
@@ -342,6 +453,9 @@
       changeSkill(btn.getAttribute("data-id"), d);
     }
   });
+
+  document.getElementById("btn-export").addEventListener("click", exportJSON);
+  document.getElementById("btn-import").addEventListener("click", importJSON);
 
   render();
 })();
