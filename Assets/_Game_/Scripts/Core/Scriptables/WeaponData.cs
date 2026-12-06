@@ -51,7 +51,7 @@ public class WeaponData : ScriptableObject
 	[Range(1, 12)] [SerializeField] private int maxDamage = 1;
 	[SerializeField] private AnimationCurve damageCurve = AnimationCurve.Linear(0, 0, 1, 1);
 
-	public int GetHitChance(CharacterStat stats)
+	public int GetHitChance(CharacterData stats)
 	{
 		if (stats)
 		{

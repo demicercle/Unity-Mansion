@@ -1084,7 +1084,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	private WeaponData GetWeaponForCharacter(WeaponData baseWeapon)
 	{
 		if (!baseWeapon) return baseWeapon;
-		var stat = characterData ? characterData.GetCharacterStat() : null;
+		var stat = characterData;
 		if (!stat) return baseWeapon;
 		if (!weaponStatInstances.TryGetValue(baseWeapon, out var weapon))
 		{
@@ -1267,7 +1267,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		return characterData.GetStealthValue();
 	}
 
-	public CharacterStat GetCharacterStat() => characterData.GetCharacterStat();
+	public CharacterData GetCharacterStat() => characterData;
 
 	public int GetKarma() => characterData.GetKarma();
 

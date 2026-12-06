@@ -21,6 +21,23 @@ MonoBehaviour:
   dodgeChance: 7
   stealthValue: 0.3
   maxHealth: 7
-  characterStat: {fileID: 11400000, guid: 9469142655e34168a3597d15a3a8a74b, type: 2}
+  jsonFile: {fileID: 9100000, guid: ad76cd32dbaf43709d78d634d78e6264, type: 2}
+  Strong: 0
+  Swift: 3
+  Smart: 1
+  Solid: 0
+  Special: 0
+  MeleeWeapon: 1
+  HandWeapon: 0
+  ShoulderWeapon: 0
+  HeavyWeapon: 0
+  Discretion: 1
+  Dodge: 1
+  Mecanique: 0
+  Medecine: 0
+  Eloquence: 0
+  Connaissances: 0
+  Perception: 0
+  Esoterisme: 0
   karma: 0
   xpBonus: 0.05

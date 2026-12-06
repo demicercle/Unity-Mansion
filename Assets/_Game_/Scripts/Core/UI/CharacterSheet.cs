@@ -81,8 +81,8 @@ public class CharacterSheet : MonoBehaviour
 			{
 				var label = FindText(row, "AttLabel");
 				var value = FindText(row, "AttValue");
-				if (!label || !value || index >= CharacterStat.AttributeNames.Length) continue;
-				label.text = CharacterStat.AttributeNames[index];
+				if (!label || !value || index >= CharacterData.AttributeNames.Length) continue;
+				label.text = CharacterData.AttributeNames[index];
 				value.text = Circles(stat.GetAttribute(index));
 				index++;
 			}
@@ -95,8 +95,8 @@ public class CharacterSheet : MonoBehaviour
 			{
 				var label = FindText(row, "AttLabel");
 				var value = FindText(row, "AttValue");
-				if (!label || !value || index >= CharacterStat.SkillNames.Length) continue;
-				label.text = CharacterStat.SkillNames[index];
+				if (!label || !value || index >= CharacterData.SkillNames.Length) continue;
+				label.text = CharacterData.SkillNames[index];
 				value.text = Circles(stat.GetSkill(index));
 				index++;
 			}
