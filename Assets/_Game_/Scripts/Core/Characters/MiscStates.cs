@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 using EventType = CharacterAnimation.EventType;
 
@@ -195,8 +195,7 @@ public class ReloadState : CharacterFSMState
 		if (anim)
 		{
 			anim.SwitchWeapons(true);
-			do yield return null;
-			while (anim.IsSwitchingWeapons);
+			yield return anim.WaitSwitchDone(); // étape 3
 		}
 
 		if (weapon.IsFullAmmo())

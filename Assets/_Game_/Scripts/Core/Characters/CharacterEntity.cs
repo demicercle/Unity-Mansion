@@ -1021,7 +1021,8 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 			yield return new WaitForSeconds(defaultAttackHitTime);
 		else
 		{
-			yield return characterAnimation.WaitEvent(eventType);
+			var task = characterAnimation.WaitEventAsync(eventType); // étape 2 : TCS au lieu de la liste partagée
+			while (!task.IsCompleted) yield return null;
 		}
 	}
 	public void SetItemToUse(ItemData itemToUse)

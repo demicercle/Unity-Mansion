@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 
 /// <summary>
@@ -26,8 +26,7 @@ public class MoveAttackState : CharacterFSMState
 		if (self.TryGetAnimation(out var characterAnim))
 		{
 			characterAnim.SwitchWeapons(true);
-			do yield return null;
-			while (characterAnim.IsSwitchingWeapons);
+			yield return characterAnim.WaitSwitchDone(); // étape 3
 		}
 
 		var atAttackRange = self.IsAtAttackRange(target, losCheck);
@@ -163,8 +162,7 @@ public class ShootState : CharacterFSMState
 		if (self.TryGetAnimation(out var anim))
 		{
 			anim.SwitchWeapons(true);
-			do yield return null;
-			while (anim.IsSwitchingWeapons);
+			yield return anim.WaitSwitchDone(); // étape 3
 		}
 
 		while (!self.IsFacingPosition(worldPosition))

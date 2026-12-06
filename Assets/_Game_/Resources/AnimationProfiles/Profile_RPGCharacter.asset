@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c59ac5c690c042b4b993e44b4a881e20, type: 3}
+  m_Name: Profile_RPGCharacter
+  m_EditorClassIdentifier: Assembly-CSharp::AnimationProfile
+  useRpgPackDriver: 1
+  animatorController: {fileID: 9100000, guid: 7ff0cf27ed8e9684b9bdd381bab1f846, type: 2}
+  movingBool: Moving
+  velocityXFloat: Velocity X
+  velocityZFloat: Velocity Z
+  velocityScale: 1
+  runTrigger: 
+  attackTrigger: 
+  getHitTrigger: 
+  deathTrigger: 
+  reviveTrigger: 
+  detectEnemyTrigger: 
+  switchOnTrigger: 
+  switchOffTrigger: 
+  instantSwitchTrigger: 
+  switchWeaponExtraTime: 0.5
+  waitToRelaxTime: 3
+  itemUsedTime: 1.2
+  reloadAnimDuration: 2
+  shouldSwitchWeaponWhenDamaged: 1
+  actions:
+  - action: 2
+    trigger: 
+    waitEvent: 0
+    fallbackDuration: 0
+  - action: 3
+    trigger: 
+    waitEvent: 0
+    fallbackDuration: 1.2
+  - action: 7
+    trigger: 
+    waitEvent: 0
+    fallbackDuration: 2
+  - action: 8
+    trigger: 
+    waitEvent: 0
+    fallbackDuration: 0
+  - action: 9
+    trigger: 
+    waitEvent: 0
+    fallbackDuration: 0
+  - action: 10
+    trigger: 
+    waitEvent: 0
+    fallbackDuration: 0
+  - action: 11
+    trigger: 
+    waitEvent: 0
+    fallbackDuration: 0
+  - action: 12
+    trigger: 
+    waitEvent: 0
+    fallbackDuration: 0
+  - action: 13
+    trigger: 
+    waitEvent: 0
+    fallbackDuration: 0
+  eventTypes:
+  - 1
