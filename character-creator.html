@@ -158,7 +158,7 @@
     <h2>Attributs <span class="points" id="attr-points"></span></h2>
     <table class="cost">
       <tr><th>Valeur</th><th>−1</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5 (max)</th></tr>
-      <tr><td>Coût</td><td>1</td><td>1</td><td>1</td><td>2</td><td>2</td><td>3</td><td>3</td></tr>
+      <tr><td>Coût pour améliorer</td><td>1</td><td>1</td><td>1</td><td>2</td><td>2</td><td>3</td><td>max</td></tr>
     </table>
     <div id="attr-list"></div>
   </section>
@@ -171,6 +171,8 @@
 
 <footer>
   Cercles pleins ● = valeur atteinte, cercles vides ○ = reste à atteindre (max 5), valeur numérique affichée à droite.
+  Les deux pools sont indépendants : 10 points pour les attributs, 15 points pour les compétences.
+  Le coût d'une amélioration dépend de la valeur actuelle (cf. tableau ci-dessus) ; le bouton « + » est désactivé si les points restants sont insuffisants.
   Le niveau maximum d'une compétence est déterminé par son attribut associé.
 </footer>
 
@@ -180,7 +182,7 @@
 
   var MIN = -1, MAX = 5;
   var ATTR_BUDGET = 10, SKILL_BUDGET = 15;
-  var COST = { "-1": 1, "0": 1, "1": 1, "2": 2, "3": 2, "4": 3, "5": 3 };
+  var STEP_COST = { "-1": 1, "0": 1, "1": 1, "2": 2, "3": 2, "4": 3 };
   var FILLED = "●", EMPTY = "○";
 
   var ATTRIBUTES = [
@@ -210,15 +212,20 @@
     attributes: {},
     skills: {}
   };
-  ATTRIBUTES.forEach(function (a) { state.attributes[a.id] = 0; });
+  ATTRIBUTES.forEach(function (a) { state.attributes[a.id] = MIN; });
   SKILLS.forEach(function (s) { state.skills[s.id] = MIN; });
 
-  function costOf(v) { return COST[String(v)]; }
-  function attrTotal() {
-    return ATTRIBUTES.reduce(function (sum, a) { return sum + costOf(state.attributes[a.id]); }, 0);
+  function costToReach(v) {
+    var c = 0;
+    for (var x = MIN; x < v; x++) { c += STEP_COST[String(x)]; }
+    return c;
   }
-  function skillTotal() {
-    return SKILLS.reduce(function (sum, s) { return sum + costOf(state.skills[s.id]); }, 0);
+  function nextCost(v) { return v >= MAX ? Infinity : STEP_COST[String(v)]; }
+  function attrSpent() {
+    return ATTRIBUTES.reduce(function (sum, a) { return sum + costToReach(state.attributes[a.id]); }, 0);
+  }
+  function skillSpent() {
+    return SKILLS.reduce(function (sum, s) { return sum + costToReach(state.skills[s.id]); }, 0);
   }
   function circles(v) {
     var f = Math.max(0, v);
@@ -228,8 +235,8 @@
   }
 
   function renderPoints() {
-    var aRem = ATTR_BUDGET - attrTotal();
-    var sRem = SKILL_BUDGET - skillTotal();
+    var aRem = ATTR_BUDGET - attrSpent();
+    var sRem = SKILL_BUDGET - skillSpent();
     var aEl = document.getElementById("attr-points");
     var sEl = document.getElementById("skill-points");
     aEl.textContent = "restants : " + aRem + " / " + ATTR_BUDGET;
@@ -240,9 +247,11 @@
 
   function renderAttributes() {
     var host = document.getElementById("attr-list");
+    var remaining = ATTR_BUDGET - attrSpent();
     host.innerHTML = "";
     ATTRIBUTES.forEach(function (a) {
       var v = state.attributes[a.id];
+      var nc = nextCost(v);
       var row = document.createElement("div");
       row.className = "row";
       row.innerHTML =
@@ -251,19 +260,21 @@
           '<button data-kind="attr" data-id="' + a.id + '" data-d="-1"' + (v <= MIN ? " disabled" : "") + ">−</button>" +
           '<span class="circles">' + circles(v) + '</span>' +
           '<span class="val">' + v + "</span>" +
-          '<button data-kind="attr" data-id="' + a.id + '" data-d="1"' + (v >= MAX ? " disabled" : "") + ">+</button>" +
+          '<button data-kind="attr" data-id="' + a.id + '" data-d="1"' + (v >= MAX || nc > remaining ? " disabled" : "") + ">+</button>" +
         "</div>" +
-        '<div class="cost">coût : ' + costOf(v) + "</div>";
+        '<div class="cost">' + (v >= MAX ? "max" : "prochain : " + nc) + "</div>";
       host.appendChild(row);
     });
   }
 
   function renderSkills() {
     var host = document.getElementById("skill-list");
+    var remaining = SKILL_BUDGET - skillSpent();
     host.innerHTML = "";
     SKILLS.forEach(function (s) {
       var v = state.skills[s.id];
       var max = Math.min(MAX, state.attributes[s.attr]);
+      var nc = nextCost(v);
       var row = document.createElement("div");
       row.className = "row";
       row.innerHTML =
@@ -272,9 +283,9 @@
           '<button data-kind="skill" data-id="' + s.id + '" data-d="-1"' + (v <= MIN ? " disabled" : "") + ">−</button>" +
           '<span class="circles">' + circles(v) + '</span>' +
           '<span class="val">' + v + "</span>" +
-          '<button data-kind="skill" data-id="' + s.id + '" data-d="1"' + (v >= max ? " disabled" : "") + ">+</button>" +
+          '<button data-kind="skill" data-id="' + s.id + '" data-d="1"' + (v >= max || nc > remaining ? " disabled" : "") + ">+</button>" +
         "</div>" +
-        '<div class="cost">coût : ' + costOf(v) + "</div>";
+        '<div class="cost">' + (v >= max ? "max" : "prochain : " + nc) + "</div>";
       host.appendChild(row);
     });
   }
@@ -289,7 +300,7 @@
     var old = state.attributes[id];
     var next = old + d;
     if (next < MIN || next > MAX) return;
-    if (attrTotal() - costOf(old) + costOf(next) > ATTR_BUDGET) return;
+    if (attrSpent() - costToReach(old) + costToReach(next) > ATTR_BUDGET) return;
     state.attributes[id] = next;
     SKILLS.forEach(function (s) {
       if (s.attr === id && state.skills[s.id] > next) {
@@ -305,7 +316,7 @@
     var next = old + d;
     var max = Math.min(MAX, state.attributes[skill.attr]);
     if (next < MIN || next > max) return;
-    if (skillTotal() - costOf(old) + costOf(next) > SKILL_BUDGET) return;
+    if (skillSpent() - costToReach(old) + costToReach(next) > SKILL_BUDGET) return;
     state.skills[id] = next;
     render();
   }
