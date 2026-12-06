@@ -995,6 +995,9 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 
 	public bool IsUsingRangeWeapon() => currentWeapon.IsRanged();
 
+	public int GetWeaponDamageMin() => currentWeapon.GetMinDamage();
+	public int GetWeaponDamageMax() => currentWeapon.GetMaxDamage();
+
 	public bool WeaponsReady() => characterAnimation && characterAnimation.WeaponsSwitched();
 
 	public bool IsCharacterRevealed() => InParty() || RoomTrigger.IsCharacterVisible(this);

@@ -40,6 +40,8 @@ public class WeaponData : ScriptableObject
 	public static event System.Action<WeaponData> onWeaponChanged; 
 	
 	public int GetHitChance() => hitChance;
+	public int GetMinDamage() => minDamage;
+	public int GetMaxDamage() => maxDamage;
 	
 	[Header("Combat")]
 	[SerializeField] private WeaponKind weaponKind = WeaponKind.Other;

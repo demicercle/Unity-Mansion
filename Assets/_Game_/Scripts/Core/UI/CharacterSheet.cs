@@ -112,10 +112,10 @@ public class CharacterSheet : MonoBehaviour
 				Mathf.RoundToInt(character.GetStealth() * 100) + "%",
 				character.GetDodgeChance().ToString(),
 				character.GetKarma().ToString(),
-				// TODO character.GetHitChance(), 
-				// TODO character.GetWeaponDamageMin() + "-" + character.GetWeaponDamageMax()
+				"+" + character.GetHitChance(),
+				character.GetWeaponDamageMin() + "-" + character.GetWeaponDamageMax()
 			};
-			
+
 			var names = new[] { "Health", "XP Bonus", "Movement", "Stealth", "Dodge Chance", "Karma", "Hit Chance", "Damage" };
 
 			var index = 0;
