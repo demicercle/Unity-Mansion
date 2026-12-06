@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -71,6 +71,9 @@ public class CharacterAnimation : MonoBehaviour
 	//[SerializeField] private float minMovePointsToRun = 0.1f;
 	[SerializeField] private bool shouldSwitchWeaponWhenDamaged = true;
 	[SerializeField] private float reloadAnimDuration = 2.0f;
+	[Space]
+	[Tooltip("Profil d'animation data-driven. Si null, les champs ci-dessus sont utilisés tels quels (mode legacy).")]
+	[SerializeField] private AnimationProfile profile;
 	
 	public bool IsSwitchingWeapons => isSwitchingWeapons;
 	
@@ -178,8 +181,118 @@ public class CharacterAnimation : MonoBehaviour
 		
 		foreach(var wp in weaponRenderers)
 			wp.gameObject.SetActive(false);
+		
+		ApplyProfile();
+		if (!_profile) CacheParameterHashes(); // mode legacy : hashs depuis les champs sérialisés
 	}
 	
+	#region ANIMATION PROFILE (étape 1 : source de vérité data-driven, comportement préservé)
+	private AnimationProfile _profile;
+	private HashSet<int> _validParamHashes;
+	private int _movingHash, _velocityXHash, _velocityZHash;
+	private bool _hasMovingParam, _hasVelocityXParam, _hasVelocityZParam;
+	
+	/// <summary>Applique le AnimationProfile assigné sur les champs existants (valeurs identiques aux champs sérialisés après migration).</summary>
+	private void ApplyProfile()
+	{
+		_profile = profile;
+		if (!_profile)
+		{
+			return; // mode legacy : les champs sérialisés sont utilisés tels quels
+		}
+		
+		if (_profile.animatorController && animator)
+		{
+			animator.runtimeAnimatorController = _profile.animatorController;
+		}
+		
+		parameters.moving = _profile.movingBool;
+		parameters.velocityX = _profile.velocityXFloat;
+		parameters.velocityZ = _profile.velocityZFloat;
+		parameters.runTrigger = _profile.runTrigger;
+		parameters.attackTrigger = _profile.attackTrigger;
+		parameters.getHitTrigger = _profile.getHitTrigger;
+		parameters.deathTrigger = _profile.deathTrigger;
+		parameters.reviveTrigger = _profile.reviveTrigger;
+		parameters.detectEnemyTrigger = _profile.detectEnemyTrigger;
+		parameters.switchOnTrigger = _profile.switchOnTrigger;
+		parameters.switchOffTrigger = _profile.switchOffTrigger;
+		parameters.instantSwitchTrigger = _profile.instantSwitchTrigger;
+		
+		velocityScale = _profile.velocityScale;
+		switchWeaponExtraTime = _profile.switchWeaponExtraTime;
+		waitToRelaxTime = _profile.waitToRelaxTime;
+		itemUsedTime = _profile.itemUsedTime;
+		reloadAnimDuration = _profile.reloadAnimDuration;
+		shouldSwitchWeaponWhenDamaged = _profile.shouldSwitchWeaponWhenDamaged;
+		
+		eventTypes = new List<EventType>(_profile.eventTypes);
+		
+		if (!_profile.useRpgPackDriver)
+		{
+			rpgAnimationHandler = null;
+		}
+		
+		CacheParameterHashes();
+		ValidateProfileParameters();
+	}
+	
+	private void CacheParameterHashes()
+	{
+		_validParamHashes = new HashSet<int>();
+		if (animator && animator.runtimeAnimatorController)
+		{
+			foreach (var p in animator.parameters)
+			{
+				_validParamHashes.Add(p.nameHash);
+			}
+		}
+		
+		_hasMovingParam = TryCacheHash(parameters.moving, out _movingHash);
+		_hasVelocityXParam = TryCacheHash(parameters.velocityX, out _velocityXHash);
+		_hasVelocityZParam = TryCacheHash(parameters.velocityZ, out _velocityZHash);
+	}
+	
+	private static bool TryCacheHash(string param, out int hash)
+	{
+		hash = 0;
+		if (string.IsNullOrWhiteSpace(param)) return false;
+		hash = Animator.StringToHash(param);
+		return true;
+	}
+	
+	/// <summary>Warn une fois si le profil référence un paramètre absent du contrôleur (faute de frappe).</summary>
+	private void ValidateProfileParameters()
+	{
+		if (!_profile || _validParamHashes == null || _validParamHashes.Count == 0) return;
+		CheckParam(parameters.moving);
+		CheckParam(parameters.velocityX);
+		CheckParam(parameters.velocityZ);
+		CheckParam(parameters.runTrigger);
+		CheckParam(parameters.attackTrigger);
+		CheckParam(parameters.getHitTrigger);
+		CheckParam(parameters.deathTrigger);
+		CheckParam(parameters.reviveTrigger);
+		CheckParam(parameters.detectEnemyTrigger);
+		CheckParam(parameters.switchOnTrigger);
+		CheckParam(parameters.switchOffTrigger);
+		CheckParam(parameters.instantSwitchTrigger);
+		foreach (var a in _profile.actions)
+		{
+			CheckParam(a.trigger);
+		}
+	}
+	
+	private void CheckParam(string param)
+	{
+		if (string.IsNullOrWhiteSpace(param)) return;
+		if (!_validParamHashes.Contains(Animator.StringToHash(param)))
+		{
+			Debug.LogWarning(this + " AnimationProfile '" + _profile.name + "' : paramètre d'animator inconnu '" + param + "' (contrôleur : " + (animator && animator.runtimeAnimatorController ? animator.runtimeAnimatorController.name : "null") + ")");
+		}
+	}
+	#endregion
+
 	private void OnEnable()
 	{
 		activeInstances.Add(this);
@@ -569,6 +682,22 @@ public class CharacterAnimation : MonoBehaviour
 		return true;
 	}
 
+	private bool TrySetFloat(int hash, bool hasParam, float value)
+	{
+		if (!hasParam) return false;
+		animator.enabled = true;
+		animator.SetFloat(hash, value);
+		return true;
+	}
+
+	private bool TrySetBool(int hash, bool hasParam, bool value)
+	{
+		if (!hasParam) return false;
+		animator.enabled = true;
+		animator.SetBool(hash, value);
+		return true;
+	}
+
 	private void LateUpdate()
 	{
 		var localVelocity = _selfCharacter.GetVelocity();
@@ -578,9 +707,9 @@ public class CharacterAnimation : MonoBehaviour
 			isMoving = isMoving || forceRunning; // force running
 			localVelocity = Vector3.forward * _selfCharacter.GetAgent().GetMaxSpeed();
 		}*/
-		TrySetFloat(parameters.velocityX, 0);      
-		TrySetFloat(parameters.velocityZ, localVelocity.magnitude * velocityScale);  
-		TrySetBool(parameters.moving, isMoving);
+		TrySetFloat(_velocityXHash, _hasVelocityXParam, 0);      
+		TrySetFloat(_velocityZHash, _hasVelocityZParam, localVelocity.magnitude * velocityScale);  
+		TrySetBool(_movingHash, _hasMovingParam, isMoving);
 	}
 
 	private void OnGUI()

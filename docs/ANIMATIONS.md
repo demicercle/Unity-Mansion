@@ -175,3 +175,13 @@ Chaque étape est testable seule (comportement identique), commit par étape sur
 2. Créer `Profile_<Creature>.asset` : renseigner les dropdowns (noms validés contre le contrôleur) + la table action→trigger.
 3. Assigner le profil sur le composant `CharacterAnimation` du prefab.
 4. Zéro code : déplacement, attaques, items, interactions, mort… sont animés via `PlayAction`.
+
+---
+
+## 5. Suivi d'implémentation (branche `vibe/anim-profile-44f3d5`)
+
+- [x] **Étape 1** : `AnimationProfile` SO (`Scripts/Core/Animations/AnimationProfile.cs`) + inspector à dropdowns (`Editor/AnimationProfileEditor.cs`) + menu de migration (`Editor/MigrateAnimationProfiles.cs`) ; `CharacterAnimation` charge le profil (`ApplyProfile`), valide les noms de params contre le contrôleur (warning) et cache les hashs (`LateUpdate` en hash int) ; profils générés `Resources/AnimationProfiles/Profile_Zombi.asset` / `Profile_RPGCharacter.asset` et assignés sur `PC_Zombi` / `PC_RPGCharacter` (les autres prefabs de persos en héritent via les variants). Sans profil assigné, comportement legacy inchangé.
+- [ ] Étape 2 : attente d'events en TCS par type (`WaitEventAsync`/`PlayActionAsync`), fix `+=` dans `OnDisable`, `Hit()` ciblé sur l'arme en main.
+- [ ] Étape 3 : switch d'arme awaitable + `IAnimationDriver`.
+- [ ] Étape 4 : API action-driven (`PlayAction(CharacterAction)`) + table `actions` du profil (Interact/UseItem/LaunchItem/Drink/Pickup...).
+- [ ] Étape 5 : nettoyage (champs orphelins des prefabs, `RPGAnimationHandler` encapsulé).
