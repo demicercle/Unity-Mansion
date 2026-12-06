@@ -19,10 +19,10 @@ public class GameInput : MonoBehaviour
 	private const float MinDelayBetweenAssignTarget = 0.5f;
 	public const float MaxMouseDeltaToClick = 3.0f;
 	
-	public const int CursorRaycastResult_None = 0;
-	public const int CursorRaycastResult_Navigation = 1;
-	public const int CursorRaycastResult_Interaction = 2;
-	public const int CursorRaycastResult_Aim = 3;
+	public const int CursorRaycastResult_None = MousePick.None;
+	public const int CursorRaycastResult_Navigation = MousePick.Navigation;
+	public const int CursorRaycastResult_Interaction = MousePick.Interaction;
+	public const int CursorRaycastResult_Aim = MousePick.Aim;
 	
 	public static bool IsConsoleVisible() => DebugLogManager.Instance.IsLogWindowVisible;
 	public static void Focus(bool value) => instance.OnApplicationFocus(value);
@@ -44,90 +44,25 @@ public class GameInput : MonoBehaviour
 
 	public UnityEvent onClick, onSelect;
 
-	private LayerMask raycastLayers;
+	private readonly MousePicker picker = new MousePicker(); // étape 1 : picking souris une fois par frame
 	
 	// Raycast result 0=None, 1=Navigation, 2=Character (or Prop)
 	public int CursorRaycast(out RaycastHit outRaycast, Camera cam = null)
 	{
-		outRaycast = default(RaycastHit);
-
-		if (GameTurnManager.Instance.IsLoading())
-		{
-			return CursorRaycastResult_None;
-		}
-		
-		if (!cam) cam = Camera.main;
-		if (!cam)
-		{
-			Debug.LogWarning(this + "cannot do cursor raycast because no main camera");
-			outRaycast = default(RaycastHit);
-			return CursorRaycastResult_None;
-		}
-		
-		raycastRay = cam.ScreenPointToRay(mousePosition);
-
-		if (selectedCharacter && selectedCharacter.IsAiming())
-		{
-			raycastLayers = Layers.MaskAiming;
-			hitAim = Physics.Raycast(raycastRay, out aimHit, 100f, raycastLayers);
-			if (hitAim && RoomTrigger.IsPositionVisible(aimHit.point))
-			{
-				outRaycast = aimHit;
-				return CursorRaycastResult_Aim;
-			}
-		}
-
-		hitAim = false;
-		
-		raycastLayers = itemToUse ? Layers.MaskItem(itemToUse, true, false) : Layers.MaskInteraction;
-		hitInteractions = (!selectedCharacter || !selectedCharacter.IsAiming())
-						&& Physics.Raycast(raycastRay, out interactionHit, 100f, raycastLayers);
-		
-		if (hitInteractions && RoomTrigger.IsPositionVisible(interactionHit.point))
-		{ 
-			outRaycast = interactionHit;
-			
-			foreach (var cursorHandler in interactionHit.collider.GetComponents<ICursorHandler>()
-				         .Concat(interactionHit.collider.GetComponentsInChildren<ICursorHandler>()))
-			{
-				cursorHandler.CursorOver();
-			}
-			
-			return CursorRaycastResult_Interaction;
-		}
-		
-		raycastLayers = itemToUse ? Layers.MaskItem(itemToUse, false, true) : Layers.MaskNavigation;
-		hitNavigation = (!itemToUse || itemToUse.RaycastNavigation())
-					&& Physics.Raycast(raycastRay, out navigationHit, 100f, raycastLayers);
-		
-		if (hitNavigation && RoomTrigger.IsPositionVisible(navigationHit.point))
-		{
-			if (itemToUse)
-			{
-				if (!itemToUse.CanBeUsedAt(navigationHit.point))
-					return CursorRaycastResult_None;
-			}
-			
-			if (NavUtils.TryGetNearestNavPosition(navigationHit.point, maxNavDistance, out var navPosition))
-			{
-				hitWalls = Physics.Linecast(navPosition, raycastRay.origin, out wallsHit, Layers.MaskWall);
-				if (!hitWalls)
-				{
-					outRaycast = navigationHit;
-					outRaycast.point = navPosition;
-					
-					return CursorRaycastResult_Navigation;
-				}
-				else if (debugMode > 0)
-				{
-					DebugDrawer.Line(navPosition, wallsHit.point, Color.red);
-					DebugDrawer.Sphere(wallsHit.point, wallsHit.normal, Vector3.one * 0.1f, Color.red);
-				}
-			}
-		}
-		
-		return CursorRaycastResult_None;
+		var pick = picker.PickFresh(NewPickContext(cam)); // façade de compatibilité (ex. ConsoleCommands)
+		outRaycast = pick.hit;
+		return pick.kind;
 	}
+
+	private PickContext NewPickContext(Camera cam = null) => new PickContext
+	{
+		mousePosition = mousePosition,
+		selectedCharacter = selectedCharacter,
+		itemToUse = itemToUse,
+		maxNavDistance = maxNavDistance,
+		debugMode = debugMode,
+		cam = cam
+	};
 
 	public bool IsLeaderMode() => !ungroupMode && !gameTurnManager.IsTurnBasedMode();
 
@@ -176,10 +111,7 @@ public class GameInput : MonoBehaviour
 	private InputSystem_Actions inputSystem;
 	private bool inputEnabled;
 	private CursorType currentCursor;
-	private Ray raycastRay;
-	private RaycastHit navigationHit, wallsHit, interactionHit, aimHit;
-	private bool hitNavigation, hitWalls, hitInteractions, hitAim;
-	private int lastCursorResult;
+	private MousePick currentPick;
 	private string debugString;
 	private bool ungroupMode;
 	private bool hasConsoleEvents;
@@ -439,7 +371,8 @@ public class GameInput : MonoBehaviour
 
 		if (hasFocus && mouseOverViewport && !holdMiddleClick)
 		{
-			lastCursorResult = CursorRaycast(out var hit);
+			currentPick = picker.Pick(NewPickContext());
+			var hit = currentPick.hit;
 			mouseOverChanged = lastMouseOverObject != hit.collider;
 			lastMouseOverObject = hit.collider;
 //			if(CharacterEntity.debugAim > 1) Debug.Log(this +"  lastAimedObject=" + lastAimedObject);
@@ -448,14 +381,14 @@ public class GameInput : MonoBehaviour
 		}
 		else
 		{
-			lastCursorResult = CursorRaycastResult_None;
+			currentPick = default; // kind = None
 			mouseOverChanged = lastMouseOverObject != null;
 			lastMouseOverObject = null;
 		}
 		
-		debugString += "\nresult==" + lastCursorResult + " " + (lastMouseOverObject ? lastMouseOverObject.name : "no hit");
+		debugString += "\nresult==" + currentPick.kind + " " + (lastMouseOverObject ? lastMouseOverObject.name : "no hit");
 
-		if (lastCursorResult == CursorRaycastResult_Aim)
+		if (currentPick.kind == MousePick.Aim)
 		{
 			if (selectedCharacter)
 			{
@@ -465,15 +398,15 @@ public class GameInput : MonoBehaviour
 				
 				if (CanAssignOnMouseOver(selectedCharacter))
 				{
-					if (flattenShootOnGround && aimHit.collider)
+					if (flattenShootOnGround && currentPick.aimHit.collider)
 					{
-						if (aimHit.collider.gameObject.layer == Layers.LayerGround)
+						if (currentPick.aimHit.collider.gameObject.layer == Layers.LayerGround)
 						{
-							aimHit.point += selectedCharacter.GetEyesPosition(true);
+							currentPick.aimHit.point += selectedCharacter.GetEyesPosition(true);
 						}
 					}
 					
-					selectedCharacter.SetAimingPosition(aimHit.point);
+					selectedCharacter.SetAimingPosition(currentPick.aimHit.point);
 					
 					if (selectedCharacter.GetLastShootHits(out var shoots))
 					{
@@ -490,7 +423,7 @@ public class GameInput : MonoBehaviour
 			}
 		}
 		
-		else if (lastMouseOverObject && lastCursorResult == CursorRaycastResult_Interaction) 
+		else if (lastMouseOverObject && currentPick.kind == MousePick.Interaction) 
 		{
 			if (lastMouseOverObject.TryGetComponent(out CharacterEntity overCharacter))
 			{
@@ -507,17 +440,17 @@ public class GameInput : MonoBehaviour
 
 			else
 			{
-				lastCursorResult = CursorRaycastResult_Navigation; // mouse over fallback to navigation
-				navigationHit = interactionHit;
+				currentPick.kind = MousePick.Navigation; // mouse over fallback to navigation
+				currentPick.navigationHit = currentPick.interactionHit;
 			}
 		}
 
-		if (lastCursorResult == CursorRaycastResult_Navigation)
+		if (currentPick.kind == MousePick.Navigation)
 		{
 			MouseOverNavigation();
 		}
 		
-		if(lastCursorResult == CursorRaycastResult_None) // mouse over raycast no result
+		if(currentPick.kind == MousePick.None) // mouse over raycast no result
 		{
 			if (selectedCharacter)
 			{
@@ -578,7 +511,7 @@ public class GameInput : MonoBehaviour
 		
 		if (navigationTarget.gameObject.activeSelf)
 		{
-			navigationTarget.position = navigationHit.point;
+			navigationTarget.position = currentPick.navigationHit.point;
 //			Debug.Log(navigationHit.point);
 		}
 	}
@@ -846,12 +779,14 @@ public class GameInput : MonoBehaviour
 		{
 			if (!mouseOverViewport) return;
 			
-			var raycastResult = CursorRaycast(out var hit);
+			var pick = picker.Pick(NewPickContext()); // même pick que le hover de la frame : plus de 2e raycast
+			var raycastResult = pick.kind;
+			var hit = pick.hit;
 			if (raycastResult == CursorRaycastResult_Aim)
 			{
 				if (selectedCharacter && CanAssignOnClick(selectedCharacter))
 				{
-					ClickAiming(aimHit);
+					ClickAiming(pick.aimHit);
 					raycastResult = CursorRaycastResult_None;
 				}
 			}
@@ -1260,7 +1195,7 @@ public class GameInput : MonoBehaviour
 				Debug.Log(this + " Assign Drop Item " + selectedCharacter + " To " + partyChar);
 				selectedCharacter.Routines.AssignGiveItem(draggedItem, partyChar);
 			}
-			else if (hitNavigation)
+			else if (currentPick.hitNavigation)
 			{
 				Debug.Log(this + " Assign Drop Item " + selectedCharacter + " At " + lastNavPosition);
 				selectedCharacter.Routines.AssignDropItem(draggedItem, lastNavPosition);
