@@ -299,8 +299,7 @@ public class CharacterRoutines : MonoBehaviour
 				if(debugMode > 0) Debug.Log(this + " YieldWeaponSwitch");
 				anim.SwitchWeapons(true);
 
-				do yield return null;
-				while (anim.IsSwitchingWeapons);
+				yield return anim.WaitSwitchDone(); // étape 3
 			}
 		}
 	}

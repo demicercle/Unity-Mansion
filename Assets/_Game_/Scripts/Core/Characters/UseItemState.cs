@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 using EventType = CharacterAnimation.EventType;
 
@@ -138,8 +138,7 @@ public class UseItemState : CharacterFSMState
 		if (self.TryGetAnimation(out CharacterAnimation anim))
 		{
 			if (CharacterRoutines.debugMode > 0) Debug.Log(routines + " UseItemAt IsSwitchingWeapons");
-			do yield return null;
-			while (anim.IsSwitchingWeapons);
+			yield return anim.WaitSwitchDone(); // étape 3
 		}
 
 		self.UseAction(itemToUse.GetCharacterAction(), true, itemToUse);

@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 
 /// <summary>
@@ -84,8 +84,7 @@ public class MoveState : CharacterFSMState
 			while (self.TryGetAnimation(out var anim) && anim.IsSwitchingWeapons)
 			{
 				if (CharacterRoutines.debugMode > 1) Debug.Log(routines + " MoveState wait switch weapons");
-				do yield return null;
-				while (anim.IsSwitchingWeapons);
+				yield return anim.WaitSwitchDone(); // étape 3
 			}
 
 			if (!self.IsMoving())

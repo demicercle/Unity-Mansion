@@ -97,14 +97,11 @@ public class CharacterAnimation : MonoBehaviour
 		{
 			if(debugMode >0 )Debug.Log(this + " InstantSwitchWeapons " + newWeapon);
 			
-			StopCoroutine("DoWeaponSwitch");
+			StopWeaponSwitchRoutine();
 			
 			TrySetTrigger(parameters.instantSwitchTrigger);
 			
-			if (rpgAnimationHandler)
-			{
-				rpgAnimationHandler.InstantWeaponSwitch(newWeapon);
-			}
+			_driver.InstantWeaponSwitch(newWeapon);
 			
 			weaponInHand = newWeapon;
 			UpdateWeaponRenderers();
@@ -121,14 +118,64 @@ public class CharacterAnimation : MonoBehaviour
 		if (weaponInHand != newWeapon)
 		{
 			weaponInHand = newWeapon;
-			StopCoroutine("DoWeaponSwitch");
-			return StartCoroutine("DoWeaponSwitch");
+			StopWeaponSwitchRoutine();
+			_weaponSwitchRoutine = StartCoroutine(DoWeaponSwitch());
+			return _weaponSwitchRoutine;
 		}
 		else
 		{
 			return null;
 		}
 	}
+
+	private Coroutine _weaponSwitchRoutine;
+
+	private void StopWeaponSwitchRoutine()
+	{
+		if (_weaponSwitchRoutine != null)
+		{
+			StopCoroutine(_weaponSwitchRoutine);
+			_weaponSwitchRoutine = null;
+			isSwitchingWeapons = false; // évite un flag bloqué si on stoppe au milieu d'un switch (étape 3)
+		}
+	}
+
+	/// <summary>Switch d'arme + attend la fin (équivalent async de "SwitchWeapons(); do yield return null; while (IsSwitchingWeapons)") — étape 3.</summary>
+	public async Task SwitchWeaponsAsync(bool weaponsReady)
+	{
+		SwitchWeapons(weaponsReady);
+		await WaitSwitchDoneAsync();
+	}
+
+	public async Task SwitchWeaponAsync(Weapon newWeapon)
+	{
+		SwitchWeapon(newWeapon);
+		await WaitSwitchDoneAsync();
+	}
+
+	/// <summary>Attend la fin du switch d'arme en cours.</summary>
+	public async Task WaitSwitchDoneAsync()
+	{
+		while (isSwitchingWeapons)
+			await Task.Yield();
+	}
+
+	/// <summary>Pont coroutine pour les états FSM (IEnumerator) : "do yield return null; while (IsSwitchingWeapons)".</summary>
+	public Coroutine WaitSwitchDone() => StartCoroutine(DoWaitSwitchDone());
+
+	private IEnumerator DoWaitSwitchDone()
+	{
+		do { yield return null; } while (isSwitchingWeapons);
+	}
+
+	/// <summary>Attend que le perso soit idle : plus de switch d'arme ni d'event d'anim en attente.</summary>
+	public async Task WaitUntilIdleAsync()
+	{
+		while (!IsIdle)
+			await Task.Yield();
+	}
+
+	public bool IsIdle => !isSwitchingWeapons && !IsWaitingEvents;
 
 	public Weapon GetWeaponInHand() => weaponInHand;
 
@@ -184,11 +231,13 @@ public class CharacterAnimation : MonoBehaviour
 			wp.gameObject.SetActive(false);
 		
 		ApplyProfile();
-		if (!_profile) CacheParameterHashes(); // mode legacy : hashs depuis les champs sérialisés
+		if (!_profile) CacheParameterHashes();
+		ResolveDriver(); // mode legacy : hashs depuis les champs sérialisés
 	}
 	
 	#region ANIMATION PROFILE (étape 1 : source de vérité data-driven, comportement préservé)
 	private AnimationProfile _profile;
+	private IAnimationDriver _driver = NullAnimationDriver.Instance;
 	private HashSet<int> _validParamHashes;
 	private int _movingHash, _velocityXHash, _velocityZHash;
 	private bool _hasMovingParam, _hasVelocityXParam, _hasVelocityZParam;
@@ -238,6 +287,11 @@ public class CharacterAnimation : MonoBehaviour
 		ValidateProfileParameters();
 	}
 	
+	private void ResolveDriver()
+	{
+		_driver = rpgAnimationHandler ? (IAnimationDriver)new RpgPackAnimationDriver(rpgAnimationHandler) : NullAnimationDriver.Instance;
+	}
+
 	private void CacheParameterHashes()
 	{
 		_validParamHashes = new HashSet<int>();
@@ -410,7 +464,7 @@ public class CharacterAnimation : MonoBehaviour
 		_selfCharacter.FloatingText(Mathf.CeilToInt(amount).ToString());
 		TrySetTrigger(parameters.getHitTrigger);
 		//onDamaged?.Invoke();
-		if (rpgAnimationHandler) rpgAnimationHandler.GetHit();
+		_driver.GetHit();
 	}
 
 	//public UnityEvent onDead;
@@ -421,10 +475,7 @@ public class CharacterAnimation : MonoBehaviour
 		
 		TrySetTrigger(parameters.deathTrigger);
 		
-		if (rpgAnimationHandler)
-		{
-			rpgAnimationHandler.Death();
-		}
+		_driver.Death();
 		
 		UpdateWeaponRenderers();
 		CompleteAllWaiters(false); // débloque les WaitEventAsync en cours (l'ancien code faisait yield break sur IsDead)
@@ -437,10 +488,7 @@ public class CharacterAnimation : MonoBehaviour
 		
 		TrySetTrigger(parameters.reviveTrigger);
 		
-		if (rpgAnimationHandler)
-		{
-			rpgAnimationHandler.Revive();
-		}
+		_driver.Revive();
 		
 		UpdateWeaponRenderers();
 		StartCoroutine("WeaponSwitchCoroutine");
@@ -461,10 +509,10 @@ public class CharacterAnimation : MonoBehaviour
 			{
 			}
 			
-			if (rpgAnimationHandler)
+			if (_driver.IsPackDriver)
 			{
 				InstantSwitchWeapons(true);
-				rpgAnimationHandler.Attack(weaponInHand); // TODO
+				_driver.Attack(weaponInHand);
 			}
 
 			if (args is CharacterEntity)
@@ -492,10 +540,9 @@ public class CharacterAnimation : MonoBehaviour
 		
 		if(CharacterEntity.debugAim > 2) Debug.Log(this + " OnAiming " + value + " " + position + " " + timeAiming.ToString("N2"));
 		
-		if (rpgAnimationHandler)
+		if (_driver.IsPackDriver && !_selfCharacter.GetCurrentWeapon().noAim)
 		{
-			if(!_selfCharacter.GetCurrentWeapon().noAim)
-				rpgAnimationHandler.Aim(value, position, rpgAnimationHandler.GetRightWeapon() == Weapon.TwoHandBow ? Mathf.Clamp01(timeAiming) : 0f);
+			_driver.Aim(value, position, _driver.GetRightWeapon() == Weapon.TwoHandBow ? Mathf.Clamp01(timeAiming) : 0f);
 		}
 		
 		if (value) 
@@ -549,9 +596,10 @@ public class CharacterAnimation : MonoBehaviour
 			if(HasAnimationEvent(EventType.WeaponSwitch)) yield return WaitEvent(EventType.WeaponSwitch);
 		}
 
-		if (rpgAnimationHandler)
+		if (_driver.IsPackDriver)
 		{
-			yield return rpgAnimationHandler.StartWeaponSwitch(weaponInHand);
+			var switchRoutine = _driver.StartWeaponSwitch(weaponInHand);
+			if (switchRoutine != null) yield return switchRoutine;
 			
 			var startedTime = Time.time;
 			do
@@ -562,7 +610,7 @@ public class CharacterAnimation : MonoBehaviour
 					Debug.LogWarning(this + " DoWaitSwitchWeapons timedout!");
 					break;
 				}
-			} while (rpgAnimationHandler.IsSwitchingWeapons());
+			} while (_driver.IsSwitchingWeapons());
 		}
 
 		UpdateWeaponRenderers();
@@ -572,6 +620,7 @@ public class CharacterAnimation : MonoBehaviour
 		
 		if (debugMode > 0) Debug.Log(this + " weapon switched" );
 		isSwitchingWeapons = false;
+		_weaponSwitchRoutine = null;
 	}
 
 	private IEnumerator WeaponSwitchCoroutine()

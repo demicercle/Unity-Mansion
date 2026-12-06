@@ -228,8 +228,7 @@ public class CharacterBrain : MonoBehaviour
 
 					if (_selfCharacter.TryGetAnimation(out var anim))
 					{
-						do yield return null;
-						while (anim.IsSwitchingWeapons);
+						yield return anim.WaitSwitchDone(); // étape 3
 					}
 				}
 				
