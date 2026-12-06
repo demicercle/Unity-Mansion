@@ -1,51 +1,42 @@
 # Unity-Mansion
 
-REFACTO
-- add namespaces
-- clean "CharacterController"
-- training mannequin (invicible life)
-- NPC should try to flee if no ammo, no health (even triggering opportunity attacks)
-- save camera rotation
-- do "CursorRaycast" only in FixedUpdate
-- if you miss while triggering turn based, should add 1 miss to the gauge
-- retake "initative" rules
-- tweak (again) range weapon atk modifier
-- wood break SFX
+Feuille de personnage
 
-ANIMS / VFX
-- add anims and VFX/SFX for actions "Run", "Defend"
-- check a "drop on ground" and "pickup loot bag" Animation
+Nom:		(au choix)
+Sexe:		M ou F
+Portrait:	(au choix)	
 
-SAVE
-- 
+Attributs:		10 points à répartir à la création
 
-UI
-- popup "are you sure you want to reroll dices?"
-- popup "you have no karma points!"
-- retake gamelog : should warn about dice launch
-
-ENV ART
-- add a "roof" (ceiling plane) to cull sun light, and point light in the buildings
-
-NODES
-- 
-
-GAMEPLAY
-- is dying state (-1 HP / turn or 6 seconds
-
-ITEMS
-- create new items:
-	> a "key" to use on a "locked" door
-	> "food" item (self heal HP)
+	Valeur			Coût pour améliorer
+	-1				1
+	0				1
+	1				1
+	2				2
+	3				2
+	4				3
+	5				(maximum)
 	
-	
-URLs
-	https://opengameart.org/content/medieval-props-textured
-	https://kaylousberg.itch.io/halloween-bits
-	https://kenney.nl/assets/retro-urban-kit
-	https://pigeon-gang.itch.io/3d-fences
-	
-	
-<b>First Aid Kit</b>
-<color=gray>Usable on any character</color>
-Give +5HP to the target. Can be used on dying people.
+	Strong			bonus dégâts CaC	
+	Swift			bonus déplacement
+	Smart			bonus XP (1 point = 5%)
+	Solid			bonus HP
+	Special			bonus Karma
+		
+Compétences:	15 points à répartir à la création
+
+	Même valeur que pour les attributs.
+	Attribut associé détermine le niveau maximum.
+
+	Armes de mêlée				Strong		poignard, batte de baseball, katana...
+	Armes de poing				Swift		pistolet...
+	Armes d'épaule				Swift		carabine, fusil de chasse...
+	Discrétion					Swift		furtivité
+	Esquive						Swift		esquiver une attaque au corps à corps
+	Mécanique					Swift		crochetage, désamorçage
+	Médecine					Smart		utiliser un medkit ou autre objet de soin
+	Eloquence					Smart		(special, contextuel)
+	Connaissances				Smart		(special, contextuel)
+	Armes lourdes				Solid		fusil à pompe, lance roquette...
+	Perception					Special		détection d'éléments cachés
+	Esotérisme					Special		objets magiques, sorcellerie
