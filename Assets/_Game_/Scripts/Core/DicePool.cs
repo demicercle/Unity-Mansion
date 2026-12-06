@@ -22,7 +22,23 @@ public static class DicePool
 		onDiceRolled?.Invoke();
 	}
 
-	public static int RollDice() => UnityEngine.Random.Range(0, 20) + 1;
+	public static int RollDice()
+	{
+		if (seed == 0 || rng == null)
+			SetSeed(GetRandomSeed());
+		return rng.Next(0, 20) + 1;
+	}
+	
+	/// <summary>Lance "count" dés à "faces" faces (ex. 3d6) avec le RNG seedé du pool (hors mécanique d20). Retourne la somme.</summary>
+	public static int RollNdM(int count, int faces)
+	{
+		if (seed == 0 || rng == null)
+			SetSeed(GetRandomSeed());
+		var total = 0;
+		for (var i = 0; i < count; i++)
+			total += rng.Next(1, faces + 1);
+		return total;
+	}
 	
 	public static void RollNewDice()
 	{
@@ -38,9 +54,11 @@ public static class DicePool
 		onDiceRolled?.Invoke();
 	}
 
-	public static int GetRandomSeed() => int.Parse(System.DateTime.Now.Minute.ToString() +
-	                                               System.DateTime.Now.Second.ToString() +
-	                                               System.DateTime.Now.Millisecond.ToString());
+	public static int GetRandomSeed()
+	{
+		var newSeed = (int)(System.DateTime.Now.Ticks % int.MaxValue);
+		return newSeed == 0 ? 1 : newSeed; // 0 means "unset"
+	}
 	
 	public static int LastResult => lastResult;
 	public static int Seed => seed;

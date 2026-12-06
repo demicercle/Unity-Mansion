@@ -7891,6 +7891,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Prop_Gothic_Building_Roof_Top_Triangle_01
       objectReference: {fileID: 0}
+    - target: {fileID: 8321599907547395728, guid: 0416cbf9e1928c54e91b8d6a73e97bab, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 8321599907547753136, guid: 0416cbf9e1928c54e91b8d6a73e97bab, type: 3}
       propertyPath: m_LocalScale.x
       value: 1.4

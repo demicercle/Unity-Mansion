@@ -68,7 +68,7 @@ public class CameraSettingsEditor : UnityEditor.Editor
 	{
 		if (cameraSettings.editorUpdate)
 		{
-			if (!cameraPivot) cameraPivot = FindObjectsByType<CameraPivot>(default).FirstOrDefault();
+			if (!cameraPivot) cameraPivot = FindObjectsByType<CameraPivot>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).FirstOrDefault();
 			if (!cameraPivot)
 			{
 				GUILayout.Label("no camera found", UnityEditor.EditorStyles.boldLabel);

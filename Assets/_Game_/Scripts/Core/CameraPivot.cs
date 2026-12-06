@@ -35,7 +35,7 @@ public class CameraPivot : MonoBehaviour
     {
         //if (!updateSunLightPosition) return;
         if (!sunLight)
-            sunLight = FindObjectsByType<Light>(default)
+            sunLight = FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
                 .FirstOrDefault(l => l.type == LightType.Directional && l.CompareTag(Tags.TagPlayer));
         if (sunLight)
         {
