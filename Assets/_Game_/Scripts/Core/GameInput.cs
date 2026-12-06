@@ -45,6 +45,7 @@ public class GameInput : MonoBehaviour
 	public UnityEvent onClick, onSelect;
 
 	private readonly MousePicker picker = new MousePicker(); // étape 1 : picking souris une fois par frame
+	private readonly CursorController cursorController = new CursorController(); // étape 2 : règles de curseur ordonnées
 	
 	// Raycast result 0=None, 1=Navigation, 2=Character (or Prop)
 	public int CursorRaycast(out RaycastHit outRaycast, Camera cam = null)
@@ -129,6 +130,15 @@ public class GameInput : MonoBehaviour
 		instance = this;
 
 		hasNoActionsCursor = CursorData.HasCursor(CursorType.NoActions);
+
+		// étape 2 : règles de curseur, par priorité décroissante (équivalent de l'ancienne cascade de if en fin d'Update)
+		cursorController.ClearRules();
+		cursorController.AddRule(new LoadingCursorRule());
+		cursorController.AddRule(new WaitingCursorRule());
+		cursorController.AddRule(new DragItemCursorRule());
+		cursorController.AddRule(new UseItemCursorRule());
+		cursorController.AddRule(new MouseOverItemCursorRule());
+		cursorController.AddRule(new PortraitCursorRule());
 	}
 	
 	private void OnEnable()
@@ -461,45 +471,17 @@ public class GameInput : MonoBehaviour
 			}
 		}
 
-		if (CharacterEntity.TryGetPartyCharacter(mouseOverPortrait, out CharacterEntity portraitChar))
+		var cursorCtx = new CursorContext
 		{
-			if (itemToUse && itemToUse.CanBeUsedOn(portraitChar))
-			{
-				SetCurrentCursorType(CursorType.UseItem);
-			}
-			else
-			{
-				SetCurrentCursorType(CursorType.Select);
-			}
-		}
-
-		if (mouseOverItem)
-		{
-			SetCurrentCursorType(CursorType.Select);
-		}
-
-		if (itemToUse)
-		{
-			SetCurrentCursorType(CursorType.UseItem);
-		}
-
-		if (draggedItem)
-		{
-			SetCurrentCursorType(CursorType.Drag);
-		}
-
-		if (gameTurnManager.IsWaiting())
-		{
-			SetCurrentCursorType(CursorType.Waiting);
-			SetItemToUse(null, false);
-			SetDraggedItem(null);
-			SetMouseOverItem(null);
-		}
-
-		if (isLoading)
-		{
-			SetCurrentCursorType(CursorType.Loading);
-		}
+			mouseOverPortrait = mouseOverPortrait,
+			itemToUse = itemToUse,
+			draggedItem = draggedItem,
+			mouseOverItem = mouseOverItem,
+			isWaiting = gameTurnManager.IsWaiting(),
+			isLoading = isLoading,
+			clearTransientItemState = () => { SetItemToUse(null, false); SetDraggedItem(null); SetMouseOverItem(null); }
+		};
+		SetCurrentCursorType(cursorController.Resolve(currentPick, cursorCtx, currentCursor)); // fallback = curseur posé par le hover
 
 		if (Cursor.lockState != CursorLockMode.None)
 		{
