@@ -32,6 +32,10 @@ MonoBehaviour:
   itemUsedTime: 1.2
   reloadAnimDuration: 2
   shouldSwitchWeaponWhenDamaged: 1
-  actions: []
+  actions:
+  - action: 2
+    trigger: Attack
+    waitEvent: 1
+    fallbackDuration: 0
   eventTypes:
   - 1

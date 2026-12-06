@@ -494,21 +494,16 @@ public class CharacterAnimation : MonoBehaviour
 		StartCoroutine("WeaponSwitchCoroutine");
 	}
 
-	private void OnUseAction(CharacterAction actionType, object args = null)
+	private void OnUseAction(CharacterAction actionType, object args = null) => PlayAction(actionType, args);
+
+	/// <summary>Joue l'animation associée à une action (étape 4) : trigger de la table "actions" du profil
+	/// (fallback: champs legacy run/attack) + driver (emotes pack: Interact->Activate, PickupItem->Pickup, DrinkItem->Drink, Reload->Reload).</summary>
+	public void PlayAction(CharacterAction action, object args = null)
 	{
-		if(debugMode > 0) Debug.Log(this + " OnUseAction " + actionType + " " + args);
-		
-		if (actionType == CharacterAction.Run)
+		if(debugMode > 0) Debug.Log(this + " PlayAction " + action + " " + args);
+
+		if (action == CharacterAction.Attack)
 		{
-			TrySetTrigger(parameters.runTrigger);
-		}
-		
-		else if (actionType == CharacterAction.Attack)
-		{
-			if (!TrySetTrigger(parameters.attackTrigger))
-			{
-			}
-			
 			if (_driver.IsPackDriver)
 			{
 				InstantSwitchWeapons(true);
@@ -520,11 +515,58 @@ public class CharacterAnimation : MonoBehaviour
 				_selfCharacter.FloatingText(LanguageSettings.Main.TakeThis);
 			}
 		}
-		
-		else if (actionType.ToString().Contains("Item"))
+
+		if (IsItemAction(action))
 		{
 			lastTimeUsedItem = Time.time;
 		}
+
+		_driver.PlayAction(action); // emotes pack
+
+		var trigger = ResolveActionTrigger(action);
+		if (!string.IsNullOrWhiteSpace(trigger))
+		{
+			TrySetTrigger(trigger);
+		}
+	}
+
+	private string ResolveActionTrigger(CharacterAction action)
+	{
+		if (_profile && _profile.TryGetAction(action, out var actionAnim) && !string.IsNullOrWhiteSpace(actionAnim.trigger))
+			return actionAnim.trigger;
+		if (action == CharacterAction.Run) return parameters.runTrigger;      // fallback legacy
+		if (action == CharacterAction.Attack) return parameters.attackTrigger; // fallback legacy
+		return null;
+	}
+
+	private static bool IsItemAction(CharacterAction action) => action switch
+	{
+		CharacterAction.UseItem or CharacterAction.GiveItem or CharacterAction.DropItem
+			or CharacterAction.PickupItem or CharacterAction.LaunchItem or CharacterAction.DrinkItem => true,
+		_ => false,
+	};
+
+	/// <summary>Joue l'action puis attend son event d'anim (table du profil) ; si aucun event déclaré, attend fallbackDuration.
+	/// true = event reçu, false = fallback/timeout/mort.</summary>
+	public async Task<bool> PlayActionAsync(CharacterAction action, object args = null, float timeout = 6.0f)
+	{
+		PlayAction(action, args);
+
+		var waitEvent = EventType.Undefined;
+		var fallback = 0f;
+		if (_profile && _profile.TryGetAction(action, out var actionAnim))
+		{
+			waitEvent = actionAnim.waitEvent;
+			fallback = actionAnim.fallbackDuration;
+		}
+
+		if (waitEvent != EventType.Undefined && HasAnimationEvent(waitEvent))
+			return await WaitEventAsync(waitEvent, timeout);
+
+		if (fallback > 0f)
+			await AsyncWait.Seconds(fallback);
+
+		return false;
 	}
 
 	private void OnDamagedBy(CharacterEntity other, float amount)
