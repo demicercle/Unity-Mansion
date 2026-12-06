@@ -302,7 +302,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	
 	public int GetDodgeChance() => Mathf.Clamp(characterData.GetDodgeChance() + Mathf.RoundToInt(GetRemainingMovePoints() * MovePointsToDodge), 1, 20);
 
-	public int GetHitChance() => Mathf.Clamp(currentWeapon.GetHitChance() + Mathf.RoundToInt(GetRemainingMovePoints() * MovePointsToHit), 1, 20);
+	public int GetHitChance() => Mathf.Clamp(currentWeapon.GetHitChance(GetCharacterStat()) + Mathf.RoundToInt(GetRemainingMovePoints() * MovePointsToHit), 1, 20);
 
 	public int GetHitChanceModifiedByRange(IAttackable target) =>
 		GetHitChanceModifiedByRange(GetDistanceTo(target.GetPosition()), target.GetRadius());
@@ -1089,7 +1089,6 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		if (!weaponStatInstances.TryGetValue(baseWeapon, out var weapon))
 		{
 			weapon = baseWeapon.Duplicate();
-			weapon.ApplyCharacterStats(stat);
 			weaponStatInstances[baseWeapon] = weapon;
 		}
 		return weapon;

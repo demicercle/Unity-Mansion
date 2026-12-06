@@ -21,14 +21,14 @@ MonoBehaviour:
   Solid: 0
   Special: 0
   MeleeWeapon: 1
-  Handgun: 0
+  HandWeapon: 0
   ShoulderWeapon: 0
+  HeavyWeapon: 0
   Discretion: 1
-  Dodge: 1
+  Dodge: 2
   Mecanique: 0
   Medecine: 0
   Eloquence: 0
   Connaissances: 0
-  HeavyWeapon: 0
   Perception: 0
   Esoterisme: 0

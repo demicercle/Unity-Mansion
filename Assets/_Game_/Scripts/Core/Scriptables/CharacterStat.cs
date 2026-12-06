@@ -8,8 +8,8 @@ public class CharacterStat : ScriptableObject
 
 	public static readonly string[] SkillNames =
 	{
-		"Armes de mêlée", "Armes de poing", "Armes d'épaule", "Discrétion", "Esquive", "Mécanique",
-		"Médecine", "Eloquence", "Connaissances", "Armes lourdes", "Perception", "Esotérisme"
+		"Armes de mêlée", "Armes de poing", "Armes d'épaule", "Armes lourdes", "Esquive", "Discrétion", "Mécanique",
+		"Médecine", "Eloquence", "Connaissances", "Perception", "Esotérisme"
 	};
 
 	public string characterName;
@@ -26,15 +26,15 @@ public class CharacterStat : ScriptableObject
 
 	[Header("Compétences")]
 	public int MeleeWeapon;
-	public int Handgun;
+	public int HandWeapon;
 	public int ShoulderWeapon;
+	public int HeavyWeapon;
 	public int Discretion;
 	public int Dodge;
 	public int Mecanique;
 	public int Medecine;
 	public int Eloquence;
 	public int Connaissances;
-	public int HeavyWeapon;
 	public int Perception;
 	public int Esoterisme;
 
@@ -56,7 +56,7 @@ public class CharacterStat : ScriptableObject
 		switch (index)
 		{
 			case 0: return MeleeWeapon;
-			case 1: return Handgun;
+			case 1: return HandWeapon;
 			case 2: return ShoulderWeapon;
 			case 3: return Discretion;
 			case 4: return Dodge;
@@ -130,7 +130,7 @@ public class CharacterStat : ScriptableObject
 		switch (key)
 		{
 			case "Armes de mêlée": MeleeWeapon = value; break;
-			case "Armes de poing": Handgun = value; break;
+			case "Armes de poing": HandWeapon = value; break;
 			case "Armes d'épaule": ShoulderWeapon = value; break;
 			case "Discrétion": Discretion = value; break;
 			case "Esquive": Dodge = value; break;

@@ -10,11 +10,12 @@ public class WeaponData : ScriptableObject
 {
 	public enum WeaponKind
 	{
-		Knife,
-		Pistol,
-		Rifle,
-		Shotgun,
-		Other
+		Undefined,
+		MeleeLight,
+		MeleeHeavy,
+		RangeHand,
+		RangeShoulder,
+		RangeHeavy
 	}
 
 	public static int debugMode => CharacterEntity.debugAim;
@@ -39,44 +40,32 @@ public class WeaponData : ScriptableObject
 
 	public static event System.Action<WeaponData> onWeaponChanged; 
 	
-	public int GetHitChance() => hitChance;
 	public int GetMinDamage() => minDamage;
 	public int GetMaxDamage() => maxDamage;
 	
 	[Header("Combat")]
-	[SerializeField] private WeaponKind weaponKind = WeaponKind.Other;
+	[SerializeField] private WeaponKind weaponKind = WeaponKind.Undefined;
 	public WeaponKind GetWeaponKind() => weaponKind;
 	[Range(1, 20)] [SerializeField] private int hitChance = 10;
 	[Range(1, 12)] [SerializeField] private int minDamage = 1;
 	[Range(1, 12)] [SerializeField] private int maxDamage = 1;
 	[SerializeField] private AnimationCurve damageCurve = AnimationCurve.Linear(0, 0, 1, 1);
 
-	public void ApplyCharacterStats(CharacterStat stats)
+	public int GetHitChance(CharacterStat stats)
 	{
-		if (!stats) return;
-		switch (weaponKind)
+		if (stats)
 		{
-			case WeaponKind.Knife:
-				hitChance = 10 + stats.Swift + stats.MeleeWeapon;
-				minDamage = 1;
-				maxDamage = 3 + stats.Strong;
-				break;
-			case WeaponKind.Pistol:
-				hitChance = 10 + stats.Swift + stats.Handgun;
-				minDamage = 1;
-				maxDamage = 6;
-				break;
-			case WeaponKind.Rifle:
-				hitChance = 10 + stats.Swift + stats.ShoulderWeapon;
-				minDamage = 1;
-				maxDamage = 3;
-				break;
-			case WeaponKind.Shotgun:
-				hitChance = 10 + stats.Solid + stats.HeavyWeapon;
-				minDamage = 1;
-				maxDamage = 6;
-				break;
+			switch (weaponKind)
+			{
+				case WeaponKind.MeleeLight: return hitChance + Mathf.Max(stats.Strong, stats.Swift) + stats.MeleeWeapon; 
+				case WeaponKind.MeleeHeavy: return hitChance + stats.Strong + stats.MeleeWeapon;
+				case WeaponKind.RangeHand: return hitChance + stats.Swift + stats.HandWeapon;
+				case WeaponKind.RangeShoulder: return hitChance + Mathf.Max(stats.Strong, stats.Swift) + stats.ShoulderWeapon;
+				case WeaponKind.RangeHeavy: return hitChance + stats.Solid + stats.HeavyWeapon;
+			}
 		}
+		
+		return hitChance;
 	}
 	
 	public int RollDamage(float result)

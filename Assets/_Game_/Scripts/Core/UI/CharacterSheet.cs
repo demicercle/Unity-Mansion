@@ -112,7 +112,7 @@ public class CharacterSheet : MonoBehaviour
 				Mathf.RoundToInt(character.GetStealth() * 100) + "%",
 				character.GetDodgeChance().ToString(),
 				character.GetKarma().ToString(),
-				"+" + character.GetHitChance(),
+				character.GetHitChance().ToString(),
 				character.GetWeaponDamageMin() + "-" + character.GetWeaponDamageMax()
 			};
 
