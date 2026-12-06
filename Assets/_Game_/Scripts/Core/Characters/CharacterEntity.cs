@@ -274,7 +274,13 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		if(DicePool.debugMode>0) Debug.Log(this + " RollDice takes last result: " + rolled);
 		onAnyCharacterRollDice?.Invoke(this, rolled);
 		DicePool.RollNewDice();
-		return rolled;
+		var karma = GetKarma(); // Special: nombre de relances de dés
+		while (karma-- > 0 && DicePool.LastResult == 1)
+		{
+			if(DicePool.debugMode>0) Debug.Log(this + " RollDice reroll (karma)");
+			DicePool.RollNewDice();
+		}
+		return DicePool.LastResult;
 	}
 
 	public bool CanRiposte() => !IsDead() && riposteCount > 0;
@@ -1060,13 +1066,30 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	}
 
 
+	private readonly Dictionary<WeaponData, WeaponData> weaponStatInstances = new Dictionary<WeaponData, WeaponData>();
+
 	public void SetCurrentWeapon(WeaponData newWeapon)
 	{
-		if (currentWeapon != newWeapon)
+		var weapon = GetWeaponForCharacter(newWeapon);
+		if (currentWeapon != weapon)
 		{
-			currentWeapon = newWeapon;
+			currentWeapon = weapon;
 			characterAnimation?.WeaponChanged();
 		}
+	}
+
+	private WeaponData GetWeaponForCharacter(WeaponData baseWeapon)
+	{
+		if (!baseWeapon) return baseWeapon;
+		var stat = characterData ? characterData.GetCharacterStat() : null;
+		if (!stat) return baseWeapon;
+		if (!weaponStatInstances.TryGetValue(baseWeapon, out var weapon))
+		{
+			weapon = baseWeapon.Duplicate();
+			weapon.ApplyCharacterStats(stat);
+			weaponStatInstances[baseWeapon] = weapon;
+		}
+		return weapon;
 	}
 
 	
@@ -1101,6 +1124,8 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	{
 		if(characterData == null)
 			Debug.LogError(this + " has no character data");
+		else
+			characterData.RecalculateStats();
 		
 		_allCharacters.Add(this);
 		
@@ -1135,7 +1160,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 			defaultWeapon = WeaponData.CreateInstance<WeaponData>();
 		}
 
-		currentWeapon = defaultWeapon;
+		SetCurrentWeapon(defaultWeapon);
 		
 		characterCanvas.gameObject.SetActive(false);
 	}
@@ -1239,6 +1264,12 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	{
 		return characterData.GetStealthValue();
 	}
+
+	public CharacterStat GetCharacterStat() => characterData.GetCharacterStat();
+
+	public int GetKarma() => characterData.GetKarma();
+
+	public float GetXPBonus() => characterData.GetXPBonus();
 
 	[SerializeField] private float raycastForwardOffset = 1.0f;
 	[SerializeField] private float raycastRadiusScale = 0.5f;

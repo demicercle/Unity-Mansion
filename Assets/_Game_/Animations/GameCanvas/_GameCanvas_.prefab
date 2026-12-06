@@ -5428,7 +5428,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8320707682056097101, guid: c23f11d2f2628c04aaeaad9b3acc66e0, type: 3}
       propertyPath: m_Name
-      value: CharacterPanel
+      value: CharacterSheet
       objectReference: {fileID: 0}
     - target: {fileID: 8320707682056097101, guid: c23f11d2f2628c04aaeaad9b3acc66e0, type: 3}
       propertyPath: m_IsActive

@@ -30,4 +30,23 @@ public class CharacterData : ScriptableObject
 	[Header("Health")] 
 	[Range(1, 99)] [SerializeField] private int maxHealth;
 	public int GetMaxHealth() => maxHealth;
+
+	[Header("Character Stats (Attributs / Compétences)")]
+	[SerializeField] private CharacterStat characterStat;
+	public CharacterStat GetCharacterStat() => characterStat;
+	[SerializeField] private int karma;
+	public int GetKarma() => karma;
+	[Range(0f, 1f)] [SerializeField] private float xpBonus;
+	public float GetXPBonus() => xpBonus;
+
+	public void RecalculateStats()
+	{
+		if (!characterStat) return;
+		maxHealth = 7 + characterStat.Solid;
+		maxMovePoints = 7 + characterStat.Swift;
+		stealthValue = (2 + characterStat.Swift + characterStat.Discretion) * 0.05f;
+		dodgeChance = 3 + characterStat.Swift + characterStat.Dodge;
+		xpBonus = characterStat.Smart * 0.05f;
+		karma = characterStat.Special;
+	}
 }

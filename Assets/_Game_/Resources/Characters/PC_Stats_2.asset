@@ -18,6 +18,9 @@ MonoBehaviour:
   maxActions: 1
   maxMovePoints: 7
   runActionExtraMovePoints: 7
-  dodgeChance: 7
-  stealthValue: 0.33
-  maxHealth: 9
+  dodgeChance: 4
+  stealthValue: 0.1
+  maxHealth: 8
+  characterStat: {fileID: 11400000, guid: a163cefbd3c343dbb30e0ba056968a9b, type: 2}
+  karma: 0
+  xpBonus: 0

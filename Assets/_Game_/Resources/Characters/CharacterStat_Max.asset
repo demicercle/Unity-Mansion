@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b69385b2da14eb5a031e4f26dc5c90e, type: 3}
+  m_Name: CharacterStat_Max
+  m_EditorClassIdentifier: 
+  characterName: Max
+  sexe: M
+  jsonFile: {fileID: 9100000, guid: 1cd129dc15ac418388b1d48a57ce8be8, type: 2}
+  Strong: 3
+  Swift: 0
+  Smart: 0
+  Solid: 1
+  Special: 0
+  MeleeWeapon: 2
+  Handgun: 0
+  ShoulderWeapon: 1
+  Discretion: 0
+  Dodge: 1
+  Mecanique: 0
+  Medecine: 0
+  Eloquence: 0
+  Connaissances: -1
+  HeavyWeapon: 1
+  Perception: -1
+  Esoterisme: 0

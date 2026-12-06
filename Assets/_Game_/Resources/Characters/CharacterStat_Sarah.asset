@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b69385b2da14eb5a031e4f26dc5c90e, type: 3}
+  m_Name: CharacterStat_Sarah
+  m_EditorClassIdentifier: 
+  characterName: Sarah
+  sexe: F
+  jsonFile: {fileID: 9100000, guid: ad76cd32dbaf43709d78d634d78e6264, type: 2}
+  Strong: 0
+  Swift: 3
+  Smart: 1
+  Solid: 0
+  Special: 0
+  MeleeWeapon: 1
+  Handgun: 0
+  ShoulderWeapon: 0
+  Discretion: 1
+  Dodge: 1
+  Mecanique: 0
+  Medecine: 0
+  Eloquence: 0
+  Connaissances: 0
+  HeavyWeapon: 0
+  Perception: 0
+  Esoterisme: 0

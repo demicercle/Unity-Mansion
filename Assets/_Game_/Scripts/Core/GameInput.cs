@@ -1165,6 +1165,13 @@ public class GameInput : MonoBehaviour
 		mouseOverPortrait = index;
 	}
 
+	public void OnRightClickPortrait(int partyIndex)
+	{
+		GameCanvas.Instance.ShowCharacterSheet(partyIndex);
+	}
+
+	public bool EscapePressedThisFrame() => inputSystem.Player.Escape.WasPressedThisFrame();
+
 	public void OnClickPortrait(int partyIndex)
 	{
 		if (itemToUse && selectedCharacter)

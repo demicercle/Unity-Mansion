@@ -8,6 +8,15 @@ using Random = UnityEngine.Random;
 [CreateAssetMenu(fileName = "WeaponData", menuName = "WeaponData", order = 0)]
 public class WeaponData : ScriptableObject
 {
+	public enum WeaponKind
+	{
+		Knife,
+		Pistol,
+		Rifle,
+		Shotgun,
+		Other
+	}
+
 	public static int debugMode => CharacterEntity.debugAim;
 	
 	[System.Serializable]
@@ -33,10 +42,40 @@ public class WeaponData : ScriptableObject
 	public int GetHitChance() => hitChance;
 	
 	[Header("Combat")]
+	[SerializeField] private WeaponKind weaponKind = WeaponKind.Other;
+	public WeaponKind GetWeaponKind() => weaponKind;
 	[Range(1, 20)] [SerializeField] private int hitChance = 10;
 	[Range(1, 12)] [SerializeField] private int minDamage = 1;
 	[Range(1, 12)] [SerializeField] private int maxDamage = 1;
 	[SerializeField] private AnimationCurve damageCurve = AnimationCurve.Linear(0, 0, 1, 1);
+
+	public void ApplyCharacterStats(CharacterStat stats)
+	{
+		if (!stats) return;
+		switch (weaponKind)
+		{
+			case WeaponKind.Knife:
+				hitChance = 10 + stats.Swift + stats.MeleeWeapon;
+				minDamage = 1;
+				maxDamage = 3 + stats.Strong;
+				break;
+			case WeaponKind.Pistol:
+				hitChance = 10 + stats.Swift + stats.Handgun;
+				minDamage = 1;
+				maxDamage = 6;
+				break;
+			case WeaponKind.Rifle:
+				hitChance = 10 + stats.Swift + stats.ShoulderWeapon;
+				minDamage = 1;
+				maxDamage = 3;
+				break;
+			case WeaponKind.Shotgun:
+				hitChance = 10 + stats.Solid + stats.HeavyWeapon;
+				minDamage = 1;
+				maxDamage = 6;
+				break;
+		}
+	}
 	
 	public int RollDamage(float result)
 	{
