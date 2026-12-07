@@ -15,6 +15,12 @@ MonoBehaviour:
   displayName: Max
   portraitTexture: {fileID: 2800000, guid: 23980c207bf7dd24190f0e8b4743f4af, type: 3}
   faction: 1
+  strong: 1
+  swift: 0
+  smart: 0
+  solid: 1
+  special: 0
+  remainingPoints: 0
   maxActions: 1
   maxMovePoints: 7
   runActionExtraMovePoints: 7
