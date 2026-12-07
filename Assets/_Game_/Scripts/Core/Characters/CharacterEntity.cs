@@ -58,8 +58,8 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 {
 	private const float MinFacingDot = 0.9f;
 	private const float MinAttackRange = 0.05f;
-	private const float MovePointsToDodge = 0.01f;
-	private const float MovePointsToHit = 0.01f;
+	private const float MovePointsToDodge = 0.00f;
+	private const float MovePointsToHit = 0.00f;
 
 	public Vector3 GetReachPosition() => GetPosition();
 	
@@ -154,6 +154,12 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	[SerializeField] private bool noRevive = false;
 	public CharacterRoutines Routines => routines;
 
+	public int GetAttributeValue(CharacterAttribute attribute) => characterData.GetAttribute(attribute);
+	
+	public void AddAttributeValue(CharacterAttribute attribute) => characterData.AddAttribute(attribute);
+
+	public int GetRemainingPoints() => characterData.remainingPoints;
+	
 	public bool CanOpenDoors()
 	{
 		return canOpenDoors;
@@ -1065,6 +1071,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		if (currentWeapon != newWeapon)
 		{
 			currentWeapon = newWeapon;
+			Debug.Log(this + " SetCurrentWeapon " + currentWeapon);
 			characterAnimation?.WeaponChanged();
 		}
 	}

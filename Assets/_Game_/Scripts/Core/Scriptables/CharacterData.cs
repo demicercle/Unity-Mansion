@@ -1,6 +1,14 @@
 ﻿using System;
 using UnityEngine;
 
+public enum CharacterAttribute
+{
+	Strong,
+	Swift,
+	Smart,
+	Solid,
+	Special
+}
 
 [CreateAssetMenu(fileName = "CharacterData", menuName = "CharacterData", order = 0)]
 public class CharacterData : ScriptableObject
@@ -12,6 +20,43 @@ public class CharacterData : ScriptableObject
 	public Texture2D GetPortrait() => portraitTexture;
 	[SerializeField] private CharacterFaction faction;
 	public CharacterFaction GetFaction() => faction;
+
+	[Header("Attributes")] 
+	[Range(-1, 5)] public int strong;
+	[Range(-1, 5)] public int swift;
+	[Range(-1, 5)] public int smart;
+	[Range(-1, 5)] public int solid;
+	[Range(-1, 5)] public int special;
+	public int remainingPoints;
+
+	public int GetAttribute(CharacterAttribute attribute)
+	{
+		switch (attribute)
+		{
+			case CharacterAttribute.Strong: return strong;
+			case CharacterAttribute.Swift: return swift;
+			case CharacterAttribute.Smart: return smart;
+			case CharacterAttribute.Solid: return solid;
+			case CharacterAttribute.Special: return special;
+			default: return default;
+		}
+	}
+
+	public void AddAttribute(CharacterAttribute attribute)
+	{
+		if (remainingPoints > 0)
+		{
+			remainingPoints -= 1;
+			switch (attribute)
+			{
+				case CharacterAttribute.Strong: strong += 1; break;
+				case CharacterAttribute.Swift: swift += 1; break;
+				case CharacterAttribute.Smart: smart += 1; break;
+				case CharacterAttribute.Solid: solid += 1; break;
+				case CharacterAttribute.Special: special += 1; break;
+			}
+		}
+	}
 	
 	[Header("Actions")]
 	[SerializeField] private int maxActions = 1;
