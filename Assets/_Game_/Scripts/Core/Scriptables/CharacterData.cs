@@ -62,17 +62,16 @@ public class CharacterData : ScriptableObject
 	[SerializeField] private int maxActions = 1;
 	public int GetMaxActions() => maxActions;
 	[SerializeField] private float maxMovePoints = 3.0f;
-	public float GetMaxMovePoints() => maxMovePoints;
-	[SerializeField] private float runActionExtraMovePoints = 3.0f;
-	public float GetRunActionExtraMovePoints() => runActionExtraMovePoints;
+	public float GetMaxMovePoints() => maxMovePoints + GetAttribute(CharacterAttribute.Swift);
+	public float GetRunActionExtraMovePoints() => GetMaxMovePoints();
 	[Range(1, 20)] [SerializeField] private int dodgeChance = 10;
 	public int GetDodgeChance() => dodgeChance;
 	
-	[Range(0f, 1f)] [SerializeField] private float stealthValue = 0.33f;
-	public float GetStealthValue() => stealthValue;
+	[Range(0f, 1f)] [SerializeField] private float stealthValue = 0.09f;
+	public float GetStealthValue() => stealthValue * (GetAttribute(CharacterAttribute.Swift) + 1);
 
 
 	[Header("Health")] 
-	[Range(1, 99)] [SerializeField] private int maxHealth;
-	public int GetMaxHealth() => maxHealth;
+	[Range(1, 20)] [SerializeField] private int maxHealth;
+	public int GetMaxHealth() => maxHealth + GetAttribute(CharacterAttribute.Solid);
 }

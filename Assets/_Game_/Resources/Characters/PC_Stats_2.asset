@@ -17,13 +17,12 @@ MonoBehaviour:
   faction: 1
   strong: 1
   swift: 0
-  smart: 0
-  solid: 1
+  smart: -1
+  solid: 2
   special: 0
   remainingPoints: 0
   maxActions: 1
-  maxMovePoints: 7
-  runActionExtraMovePoints: 7
-  dodgeChance: 7
+  maxMovePoints: 5
+  dodgeChance: 10
   stealthValue: 0.07
-  maxHealth: 9
+  maxHealth: 7

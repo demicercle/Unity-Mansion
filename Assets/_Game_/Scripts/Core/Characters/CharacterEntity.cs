@@ -300,9 +300,9 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 
 	public bool CanDodge() => characterData.GetDodgeChance() > 0 && dodgeCount > 0;
 	
-	public int GetDodgeChance() => Mathf.Clamp(characterData.GetDodgeChance() + Mathf.RoundToInt(GetRemainingMovePoints() * MovePointsToDodge), 1, 20);
+	public int GetDodgeChance() => Mathf.Clamp(characterData.GetDodgeChance() + GetAttributeValue(CharacterAttribute.Swift), 1, 20);
 
-	public int GetHitChance() => Mathf.Clamp(currentWeapon.GetHitChance() + Mathf.RoundToInt(GetRemainingMovePoints() * MovePointsToHit), 1, 20);
+	public int GetHitChance() => Mathf.Clamp(currentWeapon.GetHitChance() + GetAttributeValue(currentWeapon.GetWeaponAttribute()), 1, 20);
 
 	public int GetHitChanceModifiedByRange(IAttackable target) =>
 		GetHitChanceModifiedByRange(GetDistanceTo(target.GetPosition()), target.GetRadius());

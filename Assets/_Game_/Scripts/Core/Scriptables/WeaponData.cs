@@ -36,6 +36,7 @@ public class WeaponData : ScriptableObject
 	[Range(1, 20)] [SerializeField] private int hitChance = 10;
 	[Range(1, 12)] [SerializeField] private int minDamage = 1;
 	[Range(1, 12)] [SerializeField] private int maxDamage = 1;
+	[SerializeField] private bool lightWeapon;
 	[SerializeField] private AnimationCurve damageCurve = AnimationCurve.Linear(0, 0, 1, 1);
 
 	public int GetMinDamage() => minDamage;
@@ -44,6 +45,18 @@ public class WeaponData : ScriptableObject
 	public int RollDamage(float result)
 	{
 		return (int)Mathf.Lerp(minDamage, maxDamage, damageCurve.Evaluate(result));
+	}
+
+	public CharacterAttribute GetWeaponAttribute()
+	{
+		if (isRanged)
+		{
+			return !lightWeapon ? CharacterAttribute.Solid : CharacterAttribute.Swift;
+		}
+		else
+		{
+			return !lightWeapon ? CharacterAttribute.Strong : CharacterAttribute.Swift;
+		}
 	}
 
 	
