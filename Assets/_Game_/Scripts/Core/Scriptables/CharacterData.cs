@@ -27,7 +27,7 @@ public class CharacterData : ScriptableObject
 	[Range(-1, 5)] public int smart;
 	[Range(-1, 5)] public int solid;
 	[Range(-1, 5)] public int special;
-	public int remainingPoints;
+	public int attributePoints;
 
 	public int GetAttributeValue(CharacterAttribute attribute)
 	{
@@ -44,11 +44,7 @@ public class CharacterData : ScriptableObject
 
 	public void AddAttributeValue(CharacterAttribute attribute)
 	{
-		if (remainingPoints > 0)
-		{
-			remainingPoints -= 1;
-			SetAttributeValue(attribute, GetAttributeValue(attribute) + 1);
-		}
+		SetAttributeValue(attribute, GetAttributeValue(attribute) + 1);
 	}
 
 	public void SetAttributeValue(CharacterAttribute attribute, int value)

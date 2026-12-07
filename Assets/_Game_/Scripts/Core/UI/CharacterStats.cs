@@ -13,6 +13,7 @@ public class CharacterStats : MonoBehaviour
     [SerializeField] private AttributeField attSpecial;
     
     [Header("Stats")]
+    [SerializeField] private LabelField attPoints;
     [SerializeField] private  LabelField hitChance;
     [SerializeField] private  LabelField dodgeChance;
     [SerializeField] private  LabelField stealth;
@@ -24,16 +25,25 @@ public class CharacterStats : MonoBehaviour
     [SerializeField] private LabelField level;
     [SerializeField] private LabelField experience;
     [SerializeField] private Image progressFill;
+
+    private CharacterEntity _lastChar;
     
     public void Setup(CharacterEntity entity)
     {
+        if (_lastChar)
+        {
+            _lastChar.onStatsChanged -= SelectionChanged;
+        }
+        
         hitChance.Setup("Hit Chance", (20 - entity.GetHitChance()).ToString() + "+");
         dodgeChance.Setup("Dodge Chance", (20 - entity.GetDodgeChance()).ToString() + "+");
         stealth.Setup("Stealth", Mathf.RoundToInt(entity.GetStealth() * 100).ToString() + "%");
         damage.Setup("Damage", entity.GetDamageMin() + "-" + entity.GetDamageMax());
         movePoint.Setup("Move points", entity.GetMaxMovePoints().ToString());
         maxHealth.Setup("Max health", entity.GetMaxHealth().ToString());
-
+        
+        attPoints.Setup("Points:", entity.GetAttributePoints().ToString());
+        
         attStrong.Setup(entity, CharacterAttribute.Strong);
         attSmart.Setup(entity, CharacterAttribute.Smart);
         attSolid.Setup(entity, CharacterAttribute.Solid);
@@ -43,6 +53,9 @@ public class CharacterStats : MonoBehaviour
         level.Setup("Level", entity.GetLevel().ToString());
         experience.Setup("Exp.", entity.GetXP() + " / " + entity.GetNextLevelXP());
         progressFill.fillAmount = entity.GetXPProgress();
+        
+        _lastChar = entity;
+        _lastChar.onStatsChanged += SelectionChanged;
     }
     
     private void Awake()

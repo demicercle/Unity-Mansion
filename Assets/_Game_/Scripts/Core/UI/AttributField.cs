@@ -12,13 +12,13 @@ public class AttributeField : MonoBehaviour
 
     public void Setup(CharacterEntity _entity, CharacterAttribute attribute)
     {
-        Setup(attribute.ToString().ToUpper(), _entity.GetAttributeValue(attribute), _entity.GetRemainingPoints() > 0, () => _entity.AddAttributeValue(attribute));
+        Setup(attribute.ToString().ToUpper(), _entity.GetAttributeValue(attribute), _entity.HasAttributePoints(), () => _entity.AddAttributeValue(attribute));
     }
     
     private void Setup(string _label, int _value, bool _btnVisible, System.Action _clickCallback)
     {
         label.text = _label;
-        value.text = _value.ToString();
+        value.text = (_value < 0 ? "-" : "+") + Mathf.Abs(_value);
         buttonAdd.gameObject.SetActive(_btnVisible);
         clickCallback = _clickCallback;
     }

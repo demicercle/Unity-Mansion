@@ -10,7 +10,6 @@ public class GameLog : MonoBehaviour
 	public static GameLog Instance { get; private set; }
 	
 	[SerializeField] private TMP_Text linePrefab;
-	[SerializeField] private bool noLog;
 	[SerializeField] [Min(-1)] private int maxLines = 3;
 	//[SerializeField] private AnimationCurve alphaCurve = AnimationCurve.EaseInOut(0,1,1,0);
 	[SerializeField] [Range(0.1f, 10)] private float fadeDuration = 1f;
@@ -28,7 +27,7 @@ public class GameLog : MonoBehaviour
 		lines[0].text = text;
 		lines[0].gameObject.SetActive(true);
 		
-		if(!noLog) Debug.Log("GameLog> <b>" + text + "</b>");
+		Debug.Log("GameLog> <b>" + text + "</b>");
 	}
 	
 	private GameTurnManager gameTurnManager => GameTurnManager.Instance;

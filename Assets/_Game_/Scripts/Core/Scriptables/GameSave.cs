@@ -64,6 +64,8 @@ public class GameSave : ScriptableObject
 		public bool isDead;
 		public float damages;
 		public int experiencePoints;
+		public int attributePoints;
+		public int[] attributeValues = new int[5];
 		public string[] slots = Array.Empty<string>();
 
 		public void Save(CharacterEntity character)
@@ -75,7 +77,13 @@ public class GameSave : ScriptableObject
 			isDead = character.IsDead();
 			experiencePoints = character.GetXP();
 			damages = character.GetTotalDamages();
-
+			attributePoints = character.GetAttributePoints();
+			attributeValues[(int)CharacterAttribute.Strong] = character.GetAttributeValue(CharacterAttribute.Strong);
+			attributeValues[(int)CharacterAttribute.Swift] = character.GetAttributeValue(CharacterAttribute.Swift);
+			attributeValues[(int)CharacterAttribute.Smart] = character.GetAttributeValue(CharacterAttribute.Smart);
+			attributeValues[(int)CharacterAttribute.Solid] = character.GetAttributeValue(CharacterAttribute.Solid);
+			attributeValues[(int)CharacterAttribute.Special] = character.GetAttributeValue(CharacterAttribute.Special);
+			
 			if (character.TryGetComponent(out Inventory inv))
 				slots = inv.SerializeToSlots();
 		}
@@ -90,6 +98,12 @@ public class GameSave : ScriptableObject
 
 			character.SetDamages(damages);
 			character.SetXP(experiencePoints);
+			character.SetAttributePoints(attributePoints);
+			character.SetAttributeValue(CharacterAttribute.Strong, attributeValues[(int)CharacterAttribute.Strong]);
+			character.SetAttributeValue(CharacterAttribute.Swift, attributeValues[(int)CharacterAttribute.Swift]);
+			character.SetAttributeValue(CharacterAttribute.Smart, attributeValues[(int)CharacterAttribute.Smart]);
+			character.SetAttributeValue(CharacterAttribute.Solid, attributeValues[(int)CharacterAttribute.Solid]);
+			character.SetAttributeValue(CharacterAttribute.Special, attributeValues[(int)CharacterAttribute.Special]);
 
 			if (character.TryGetComponent(out Inventory inv))
 				inv.DeserializeFromSlots(slots);

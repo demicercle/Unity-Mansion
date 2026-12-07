@@ -167,10 +167,19 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	public CharacterRoutines Routines => routines;
 
 	public int GetAttributeValue(CharacterAttribute attribute) => characterData.GetAttributeValue(attribute);
-	
-	public void AddAttributeValue(CharacterAttribute attribute) => characterData.AddAttributeValue(attribute);
 
-	public int GetRemainingPoints() => characterData.remainingPoints;
+	public void AddAttributeValue(CharacterAttribute attribute)
+	{
+		var lvl = GetLevel();
+		if (characterData.attributePoints > 0)
+		{
+			characterData.attributePoints -= 1;
+			characterData.AddAttributeValue(attribute);
+		}
+		onStatsChanged?.Invoke();
+	}
+
+	public bool HasAttributePoints() => characterData.attributePoints > 0;
 	
 	public bool CanOpenDoors()
 	{
@@ -767,9 +776,11 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	
 	public int GetLevel()
 	{
+		var xp = characterData.GetXP();
+		
 		for (int i = 0; i < XP_BY_LEVEL.Length; i++)
 		{
-			if (XP_BY_LEVEL[i] > GetXP())
+			if (XP_BY_LEVEL[i] > xp)
 			{
 				return i + 1;
 			}
@@ -782,18 +793,25 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 
 	public float GetXPProgress()
 	{
+		var xp = characterData.GetXP();
 		var level = GetLevel();
-		var xp = GetXP();
 		if (level > 1) xp -= GetLevelXP(level - 1);
 		return (float)xp / (float)GetNextLevelXP();
 	}
 
 	public void AddXP(int newValue, bool lastHit, bool scaleWithSmart)
 	{
+		var oldLvl = GetLevel();
 		var oldXP = characterData.GetXP();
 		characterData.AddXP(newValue, lastHit, scaleWithSmart);
 		var deltaXP = characterData.GetXP() - oldXP;
 		GameLog.Instance.AppendLine(GetDisplayName() + " earns " + deltaXP + " experience points");
+		if (oldLvl < GetLevel())
+		{
+			GameLog.Instance.AppendLine(GetDisplayName() + " level up!");
+			characterData.attributePoints++;
+		}
+		onStatsChanged?.Invoke();
 	}
 	
 	public void SetXP(int newValue) => characterData.SetXP(newValue);
@@ -1155,6 +1173,8 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	{
 		if(characterData == null)
 			Debug.LogError(this + " has no character data");
+		
+		characterData = Instantiate(characterData);
 		
 		_allCharacters.Add(this);
 		
@@ -1550,4 +1570,20 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	
 	public int GetDamageMin() => GetCurrentWeapon().GetMinDamage() + GetDamageBonus();
 	public int GetDamageMax() => GetCurrentWeapon().GetMaxDamage() + GetDamageBonus();
+
+	public int GetAttributePoints()
+	{
+		return characterData.attributePoints;
+	}
+
+	public void SetAttributePoints(int attributePoints)
+	{
+		characterData.attributePoints = attributePoints;
+	}
+
+	public void SetAttributeValue(CharacterAttribute attribute, int newValue)
+	{
+		characterData.SetAttributeValue(attribute, newValue);
+		onStatsChanged?.Invoke();
+	}
 }
