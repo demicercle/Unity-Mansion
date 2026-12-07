@@ -63,6 +63,18 @@ public class CharacterData : ScriptableObject
 		}
 	}
 	
+	[Header("Experience")] 
+	[SerializeField] private int experiencePoints = 0;
+
+	public void AddXP(int value, bool lastHit, bool scaleWithSmart = true)
+	{
+		experiencePoints += Mathf.RoundToInt(value * (1 + (scaleWithSmart ? smart : 0) * 0.05f) * (lastHit ? 1.5f : 1.0f));
+	}
+
+	public int GetXP() => experiencePoints;
+
+	public void SetXP(int newValue) => experiencePoints = newValue;
+	
 	[Header("Actions")]
 	[SerializeField] private int maxActions = 1;
 	public int GetMaxActions() => maxActions;

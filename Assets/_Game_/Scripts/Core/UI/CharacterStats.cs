@@ -1,21 +1,29 @@
 using System;
 using UnityEngine;
+using UnityEngine.UI;
 
 
 public class CharacterStats : MonoBehaviour
 {
+    [Header("Attributes")]
     [SerializeField] private AttributeField attStrong;
     [SerializeField] private AttributeField attSwift;
     [SerializeField] private AttributeField attSmart;
     [SerializeField] private AttributeField attSolid;
     [SerializeField] private AttributeField attSpecial;
     
+    [Header("Stats")]
     [SerializeField] private  LabelField hitChance;
     [SerializeField] private  LabelField dodgeChance;
     [SerializeField] private  LabelField stealth;
     [SerializeField] private  LabelField damage;
     [SerializeField] private  LabelField movePoint;
     [SerializeField] private  LabelField maxHealth;
+
+    [Header("Experience")]
+    [SerializeField] private LabelField level;
+    [SerializeField] private LabelField experience;
+    [SerializeField] private Image progressFill;
     
     public void Setup(CharacterEntity entity)
     {
@@ -31,6 +39,10 @@ public class CharacterStats : MonoBehaviour
         attSolid.Setup(entity, CharacterAttribute.Solid);
         attSwift.Setup(entity, CharacterAttribute.Swift);
         attSpecial.Setup(entity, CharacterAttribute.Special);
+        
+        level.Setup("Level", entity.GetLevel().ToString());
+        experience.Setup("Exp.", entity.GetXP() + "/" + entity.GetNextLevelXP());
+        progressFill.fillAmount = entity.GetXPProgress();
     }
     
     private void Awake()

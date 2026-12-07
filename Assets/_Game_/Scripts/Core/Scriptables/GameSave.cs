@@ -63,6 +63,7 @@ public class GameSave : ScriptableObject
 		public int rotation;
 		public bool isDead;
 		public float damages;
+		public int experiencePoints;
 		public string[] slots = Array.Empty<string>();
 
 		public void Save(CharacterEntity character)
@@ -72,7 +73,7 @@ public class GameSave : ScriptableObject
 			position = character.GetSavedPosition();
 			rotation = character.GetRotation();
 			isDead = character.IsDead();
-			
+			experiencePoints = character.GetXP();
 			damages = character.GetTotalDamages();
 
 			if (character.TryGetComponent(out Inventory inv))
@@ -88,6 +89,7 @@ public class GameSave : ScriptableObject
 				character.TryKill();
 
 			character.SetDamages(damages);
+			character.SetXP(experiencePoints);
 
 			if (character.TryGetComponent(out Inventory inv))
 				inv.DeserializeFromSlots(slots);

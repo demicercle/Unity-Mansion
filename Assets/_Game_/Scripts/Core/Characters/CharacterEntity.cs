@@ -58,6 +58,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 {
 	private const float MinFacingDot = 0.9f;
 	private const float MinAttackRange = 0.05f;
+	private const int XP_BY_LEVEL = 100;
 
 	public Vector3 GetReachPosition() => GetPosition();
 	
@@ -748,6 +749,45 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	public float GetDamageProgress() => Mathf.Clamp01(GetCurrentHealth() / (float)GetMaxHealth());
 	public bool IsDead() => isDead;
 
+	public int GetNextLevelXP()
+	{
+		var level = GetLevel();
+		
+		var xp = 0;
+		while (level > 0)
+		{
+			xp += XP_BY_LEVEL * level--;
+		}
+
+		return xp;
+	}
+	
+	public int GetLevel()
+	{
+		int level = 1;
+		int xp = GetXP();
+		while (xp > XP_BY_LEVEL * level)
+		{
+			xp -= XP_BY_LEVEL * level;
+			level++;
+		}
+
+		return level;
+	}
+	
+	public int GetXP() => characterData.GetXP();
+
+	public float GetXPProgress() => (float)GetXP() / (float)GetNextLevelXP();
+
+	public void AddXP(int newValue, bool lastHit, bool scaleWithSmart)
+	{
+		var oldXP = characterData.GetXP();
+		characterData.AddXP(newValue, lastHit, scaleWithSmart);
+		var deltaXP = characterData.GetXP() - oldXP;
+		GameLog.Instance.AppendLine(GetDisplayName() + " earns " + deltaXP + " experience points");
+	}
+	
+	public void SetXP(int newValue) => characterData.SetXP(newValue);
 
 	public string GetHealthDescription()
 	{

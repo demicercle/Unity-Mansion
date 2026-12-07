@@ -807,6 +807,15 @@ public class GameTurnManager : MonoBehaviour
 		{
 			cameraPivot.Focus(damaged);
 		}
+
+		if (damaged.IsDead() && damaged.IsEnemyToPlayer() && objectFrom is CharacterEntity &&
+		    (objectFrom as CharacterEntity).InParty())
+		{
+			foreach (var partyChar in partyCharacters)
+			{
+				partyChar.AddXP(damaged.GetXP(), partyChar == objectFrom as CharacterEntity, true);
+			}
+		}
 	}
 	
 	private void OnAnyDetectionChanged(CharacterEntity char1, CharacterEntity char2, bool detected)

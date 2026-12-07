@@ -7,6 +7,22 @@ using UnityEngine.SceneManagement;
 
 public class ConsoleCommands : MonoBehaviour
 {
+	[ConsoleMethod("add_xp", "")]
+	public static void AddXP(int amount)
+	{
+		if (CharacterSelection.TryGetSelectedCharacter(out CharacterEntity character))
+			character.AddXP(amount, false, false);
+	}
+	
+	[ConsoleMethod("add_xp_all", "")]
+	public static void AddXPAll(int amount)
+	{
+		foreach (var partyChar in CharacterEntity.GetPartyCharacters())
+		{
+			partyChar.AddXP(amount, false, false);
+		}
+	}
+
 	[ConsoleMethod("apply_dmg", "")]
 	public static void ApplyDamage(int amount)
 	{
