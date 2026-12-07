@@ -15,4 +15,4 @@ MonoBehaviour:
   renderedMaterials:
   - {fileID: 2100000, guid: 95c05234516bc124c9c8851dda2eea06, type: 2}
   - {fileID: 2100000, guid: 01aa1aa0412bd654cb7dc136a6893198, type: 2}
-  decalPrefab: {fileID: 100006, guid: 94a130fb17f1cae4388a8fe1d8bd3055, type: 3}
+  decalPrefab: {fileID: 3042519775331041172, guid: 841004c4c6a39e244abe2257394de913, type: 3}

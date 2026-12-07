@@ -18,4 +18,4 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 4a98f3566af4db64ab0b6366c23163f0, type: 2}
   - {fileID: 2100000, guid: 6069e0f02b2be6442809e039eae287e0, type: 2}
   - {fileID: 2100000, guid: df3e0c834f191114f9695d3a707e34e7, type: 2}
-  decalPrefab: {fileID: 100002, guid: 627bfa08ce624ab40ab2fea71785b5f0, type: 3}
+  decalPrefab: {fileID: 3690407820351543767, guid: d5459ac4529fdd148b1e72573e125221, type: 3}
