@@ -19,10 +19,10 @@ MonoBehaviour:
   swift: 1
   smart: 1
   solid: 1
-  special: -1
+  special: 0
   remainingPoints: 0
   maxActions: 1
   maxMovePoints: 5
   dodgeChance: 10
   stealthValue: 0.07
-  maxHealth: 7
+  maxHealth: 6

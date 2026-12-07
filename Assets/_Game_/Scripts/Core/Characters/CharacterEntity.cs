@@ -58,8 +58,6 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 {
 	private const float MinFacingDot = 0.9f;
 	private const float MinAttackRange = 0.05f;
-	private const float MovePointsToDodge = 0.00f;
-	private const float MovePointsToHit = 0.00f;
 
 	public Vector3 GetReachPosition() => GetPosition();
 	
@@ -154,9 +152,9 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	[SerializeField] private bool noRevive = false;
 	public CharacterRoutines Routines => routines;
 
-	public int GetAttributeValue(CharacterAttribute attribute) => characterData.GetAttribute(attribute);
+	public int GetAttributeValue(CharacterAttribute attribute) => characterData.GetAttributeValue(attribute);
 	
-	public void AddAttributeValue(CharacterAttribute attribute) => characterData.AddAttribute(attribute);
+	public void AddAttributeValue(CharacterAttribute attribute) => characterData.AddAttributeValue(attribute);
 
 	public int GetRemainingPoints() => characterData.remainingPoints;
 	
@@ -300,9 +298,9 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 
 	public bool CanDodge() => characterData.GetDodgeChance() > 0 && dodgeCount > 0;
 	
-	public int GetDodgeChance() => Mathf.Clamp(characterData.GetDodgeChance() + GetAttributeValue(CharacterAttribute.Swift), 1, 20);
+	public int GetDodgeChance() => Mathf.Clamp(characterData.GetDodgeChance() + GetAttributeValue(CharacterAttribute.Swift) + GetAttributeValue(CharacterAttribute.Special), 1, 20);
 
-	public int GetHitChance() => Mathf.Clamp(currentWeapon.GetHitChance() + GetAttributeValue(currentWeapon.GetWeaponAttribute()), 1, 20);
+	public int GetHitChance() => Mathf.Clamp(currentWeapon.GetHitChance() + GetAttributeValue(currentWeapon.GetWeaponAttribute()) + GetAttributeValue(CharacterAttribute.Special), 1, 20);
 
 	public int GetHitChanceModifiedByRange(IAttackable target) =>
 		GetHitChanceModifiedByRange(GetDistanceTo(target.GetPosition()), target.GetRadius());
@@ -1163,6 +1161,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	{
 		GameTurnManager.Instance.onTurnStarted += OnTurnStarted;
 		GameTurnManager.Instance.onTurnEnded += OnTurnEnded;
+		GameTurnManager.Instance.Flow.onPhaseChanged += OnPhaseChanged;
 
 		Inventory.onAnyInventoryChanged += OnAnyInventoryChanged;
 	}
@@ -1171,6 +1170,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	{
 		GameTurnManager.Instance.onTurnStarted -= OnTurnStarted;
 		GameTurnManager.Instance.onTurnEnded -= OnTurnEnded;
+		GameTurnManager.Instance.Flow.onPhaseChanged -= OnPhaseChanged;
 		
 		Inventory.onAnyInventoryChanged -= OnAnyInventoryChanged;
 	}
@@ -1190,6 +1190,11 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		}
 	}
 
+	private void OnPhaseChanged(GamePhase oldPhase, GamePhase newPhase)
+	{
+		
+	}
+	
 	private void OnTurnStarted()
 	{
 		if (IsCurrentTurn())
@@ -1491,6 +1496,9 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		return result;
 	}
 
-	public int GetDamageMin() => GetCurrentWeapon().GetMinDamage();
-	public int GetDamageMax() => GetCurrentWeapon().GetMaxDamage();
+	public int GetDamageBonus() =>
+		currentWeapon && !currentWeapon.IsRanged() ? GetAttributeValue(CharacterAttribute.Strong) : 0;
+	
+	public int GetDamageMin() => GetCurrentWeapon().GetMinDamage() + GetDamageBonus();
+	public int GetDamageMax() => GetCurrentWeapon().GetMaxDamage() + GetDamageBonus();
 }

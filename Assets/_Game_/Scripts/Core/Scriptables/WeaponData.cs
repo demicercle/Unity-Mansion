@@ -58,7 +58,6 @@ public class WeaponData : ScriptableObject
 			return !lightWeapon ? CharacterAttribute.Strong : CharacterAttribute.Swift;
 		}
 	}
-
 	
 	[Header("Range")]
 	[SerializeField] private bool isRanged = false;

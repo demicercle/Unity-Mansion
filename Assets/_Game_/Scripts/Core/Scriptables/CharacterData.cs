@@ -29,7 +29,7 @@ public class CharacterData : ScriptableObject
 	[Range(-1, 5)] public int special;
 	public int remainingPoints;
 
-	public int GetAttribute(CharacterAttribute attribute)
+	public int GetAttributeValue(CharacterAttribute attribute)
 	{
 		switch (attribute)
 		{
@@ -42,19 +42,24 @@ public class CharacterData : ScriptableObject
 		}
 	}
 
-	public void AddAttribute(CharacterAttribute attribute)
+	public void AddAttributeValue(CharacterAttribute attribute)
 	{
 		if (remainingPoints > 0)
 		{
 			remainingPoints -= 1;
-			switch (attribute)
-			{
-				case CharacterAttribute.Strong: strong += 1; break;
-				case CharacterAttribute.Swift: swift += 1; break;
-				case CharacterAttribute.Smart: smart += 1; break;
-				case CharacterAttribute.Solid: solid += 1; break;
-				case CharacterAttribute.Special: special += 1; break;
-			}
+			SetAttributeValue(attribute, GetAttributeValue(attribute) + 1);
+		}
+	}
+
+	public void SetAttributeValue(CharacterAttribute attribute, int value)
+	{
+		switch (attribute)
+		{
+			case  CharacterAttribute.Strong: strong = Mathf.Clamp(value, -1, 5); break;
+			case  CharacterAttribute.Swift: swift = Mathf.Clamp(value, -1, 5); break;
+			case  CharacterAttribute.Smart: smart = Mathf.Clamp(value, -1, 5); break;
+			case  CharacterAttribute.Solid: solid = Mathf.Clamp(value, -1, 5); break;
+			case  CharacterAttribute.Special: special = Mathf.Clamp(value, -1, 5); break;
 		}
 	}
 	
@@ -62,16 +67,16 @@ public class CharacterData : ScriptableObject
 	[SerializeField] private int maxActions = 1;
 	public int GetMaxActions() => maxActions;
 	[SerializeField] private float maxMovePoints = 3.0f;
-	public float GetMaxMovePoints() => maxMovePoints + GetAttribute(CharacterAttribute.Swift);
+	public float GetMaxMovePoints() => maxMovePoints + GetAttributeValue(CharacterAttribute.Swift);
 	public float GetRunActionExtraMovePoints() => GetMaxMovePoints();
 	[Range(1, 20)] [SerializeField] private int dodgeChance = 10;
 	public int GetDodgeChance() => dodgeChance;
 	
 	[Range(0f, 1f)] [SerializeField] private float stealthValue = 0.09f;
-	public float GetStealthValue() => stealthValue * (GetAttribute(CharacterAttribute.Swift) + 1);
+	public float GetStealthValue() => stealthValue * (GetAttributeValue(CharacterAttribute.Swift) + 1);
 
 
 	[Header("Health")] 
 	[Range(1, 20)] [SerializeField] private int maxHealth;
-	public int GetMaxHealth() => maxHealth + GetAttribute(CharacterAttribute.Solid);
+	public int GetMaxHealth() => maxHealth + GetAttributeValue(CharacterAttribute.Solid);
 }
