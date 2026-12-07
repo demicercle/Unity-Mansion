@@ -41,7 +41,7 @@ public class CharacterStats : MonoBehaviour
         attSpecial.Setup(entity, CharacterAttribute.Special);
         
         level.Setup("Level", entity.GetLevel().ToString());
-        experience.Setup("Exp.", entity.GetXP() + "/" + entity.GetNextLevelXP());
+        experience.Setup("Exp.", entity.GetXP() + " / " + entity.GetNextLevelXP());
         progressFill.fillAmount = entity.GetXPProgress();
     }
     

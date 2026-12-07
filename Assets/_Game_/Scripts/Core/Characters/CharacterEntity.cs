@@ -58,7 +58,20 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 {
 	private const float MinFacingDot = 0.9f;
 	private const float MinAttackRange = 0.05f;
-	private const int XP_BY_LEVEL = 100;
+
+	private static int[] XP_BY_LEVEL = new int[]
+	{
+		100,
+		300,
+		600,
+		1000,
+		1500,
+		2100,
+		2800,
+		3600,
+		4500,
+		5500
+	};
 
 	public Vector3 GetReachPosition() => GetPosition();
 	
@@ -749,35 +762,31 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	public float GetDamageProgress() => Mathf.Clamp01(GetCurrentHealth() / (float)GetMaxHealth());
 	public bool IsDead() => isDead;
 
-	public int GetNextLevelXP()
-	{
-		var level = GetLevel();
-		
-		var xp = 0;
-		while (level > 0)
-		{
-			xp += XP_BY_LEVEL * level--;
-		}
-
-		return xp;
-	}
+	public int GetNextLevelXP() => GetLevelXP(GetLevel());
+	public int GetLevelXP(int lvl) => XP_BY_LEVEL[Mathf.Clamp(lvl, 1, XP_BY_LEVEL.Length)-1];
 	
 	public int GetLevel()
 	{
-		int level = 1;
-		int xp = GetXP();
-		while (xp > XP_BY_LEVEL * level)
+		for (int i = 0; i < XP_BY_LEVEL.Length; i++)
 		{
-			xp -= XP_BY_LEVEL * level;
-			level++;
+			if (XP_BY_LEVEL[i] > GetXP())
+			{
+				return i + 1;
+			}
 		}
 
-		return level;
+		return XP_BY_LEVEL.Length;
 	}
 	
 	public int GetXP() => characterData.GetXP();
 
-	public float GetXPProgress() => (float)GetXP() / (float)GetNextLevelXP();
+	public float GetXPProgress()
+	{
+		var level = GetLevel();
+		var xp = GetXP();
+		if (level > 1) xp -= GetLevelXP(level - 1);
+		return (float)xp / (float)GetNextLevelXP();
+	}
 
 	public void AddXP(int newValue, bool lastHit, bool scaleWithSmart)
 	{
