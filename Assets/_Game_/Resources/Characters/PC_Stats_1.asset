@@ -18,9 +18,10 @@ MonoBehaviour:
   strong: 0
   swift: 2
   smart: 0
-  solid: 0
+  solid: -1
   special: 1
-  remainingPoints: 0
+  attributePoints: 0
+  experiencePoints: 0
   maxActions: 1
   maxMovePoints: 5
   dodgeChance: 10

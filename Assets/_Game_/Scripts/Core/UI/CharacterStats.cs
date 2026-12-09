@@ -34,9 +34,9 @@ public class CharacterStats : MonoBehaviour
         {
             _lastChar.onStatsChanged -= SelectionChanged;
         }
-        
-        hitChance.Setup("Hit Chance", (20 - entity.GetHitChance()).ToString() + "+");
-        dodgeChance.Setup("Dodge Chance", (20 - entity.GetDodgeChance()).ToString() + "+");
+
+        hitChance.Setup("Hit Chance", LabelInt(entity.GetHitChance() - 10));
+        dodgeChance.Setup("Dodge Chance", LabelInt(entity.GetDodgeChance() - 10));
         stealth.Setup("Stealth", Mathf.RoundToInt(entity.GetStealth() * 100).ToString() + "%");
         damage.Setup("Damage", entity.GetDamageMin() + "-" + entity.GetDamageMax());
         movePoint.Setup("Move points", entity.GetMaxMovePoints().ToString());
@@ -56,6 +56,11 @@ public class CharacterStats : MonoBehaviour
         
         _lastChar = entity;
         _lastChar.onStatsChanged += SelectionChanged;
+    }
+
+    private string LabelInt(int value)
+    {
+        return (value >= 0 ? "+" : "-") + Mathf.Abs(value);
     }
     
     private void Awake()
