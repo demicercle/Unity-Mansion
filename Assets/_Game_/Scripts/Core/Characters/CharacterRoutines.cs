@@ -172,7 +172,7 @@ public class CharacterRoutines : MonoBehaviour
 	public void Leader_AssignAttack(IAttackable other)
 	{
 		if(debugMode > 0) Debug.Log(this + " Leader_AssignAttack ");
-		_selfCharacter.Routines.AssignMoveAndAttack(other, true, GameTurnManager.Instance.IsTurnBasedMode());
+		GameTurnManager.Instance.EnqueueAction(PendingAction.MoveAndAttack(_selfCharacter, other, true, GameTurnManager.Instance.IsTurnBasedMode()));
 		Leader_AssignFollows();
 	}
 	public void Leader_AssignTalk(CharacterEntity npc)
