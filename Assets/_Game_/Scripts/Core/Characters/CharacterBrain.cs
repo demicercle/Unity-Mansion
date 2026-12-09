@@ -292,9 +292,10 @@ public class CharacterBrain : MonoBehaviour
 				
 			if (_selfCharacter.IsAtAttackRange(_chaseCharacter, true))
 			{
-				_selfCharacter.Routines.AssignPerformAttack(_chaseCharacter);
-				
+				GameTurnManager.Instance.EnqueueAction(PendingAction.PerformAttack(_selfCharacter, _chaseCharacter, true));
+
 				yield return _selfCharacter.Routines.WaitIdle();
+				yield return GameTurnManager.Instance.WaitPendingActions();
 			}
 			else if (_selfCharacter.HasMovePoints())
 			{
@@ -308,10 +309,11 @@ public class CharacterBrain : MonoBehaviour
 				else
 				{
 					_blockingDoor = null;
-					_selfCharacter.Routines.AssignMoveAndAttack(_chaseCharacter, true, GameTurnManager.Instance.IsTurnBasedMode());
+					GameTurnManager.Instance.EnqueueAction(PendingAction.MoveAndAttack(_selfCharacter, _chaseCharacter, true, GameTurnManager.Instance.IsTurnBasedMode()));
 				}
-				
+
 				yield return _selfCharacter.Routines.WaitIdle();
+				yield return GameTurnManager.Instance.WaitPendingActions();
 			}
 		}
 

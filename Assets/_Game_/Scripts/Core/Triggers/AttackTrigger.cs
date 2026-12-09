@@ -130,10 +130,10 @@ public class AttackTrigger : MonoBehaviour
 				
 				otherCharacter.Stop();
 				
-				if (isInstantAttack) 
-					selfCharacter.Routines.AssignPerformAttack(otherCharacter, useAttackAction);
-				else 
-					selfCharacter.Routines.AssignMoveAndAttack(otherCharacter, !noLOS, useAttackAction);
+				if (isInstantAttack)
+					GameTurnManager.Instance.EnqueueAction(PendingAction.PerformAttack(selfCharacter, otherCharacter, useAttackAction));
+				else
+					GameTurnManager.Instance.EnqueueAction(PendingAction.MoveAndAttack(selfCharacter, otherCharacter, !noLOS, useAttackAction));
 				
 				if (disableOnTrigger)
 					gameObject.SetActive(false);

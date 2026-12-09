@@ -58,15 +58,43 @@ public class GameTurnManager : MonoBehaviour
 	public bool IsPlayerTurn() => playerTurn || !turnBasedMode;
 
 	public bool AnyActiveRoutinesPlaying() => CharacterRoutines.AnyActiveRoutines();
-	
-	public bool PlayerCanEndTurn() => !AnyActiveRoutinesPlaying() && IsPlayerTurn();
+
+	private readonly Queue<PendingAction> pendingActions = new Queue<PendingAction>();
+	private bool resolvingPendingAction;
+
+	public bool HasPendingActions => pendingActions.Count > 0;
+
+	/// <summary>Ajoute une action de combat à la pile ; elle sera résolue une à une par PendingActionsResolver.</summary>
+	public void EnqueueAction(PendingAction action)
+	{
+		if (action == null || !action.attacker)
+			return;
+
+		foreach (var pending in pendingActions) // évite les doublons (même attaquant + même cible + même type)
+		{
+			if (pending.attacker == action.attacker && pending.type == action.type && pending.target == action.target)
+				return;
+		}
+
+		pendingActions.Enqueue(action);
+		if (debugMode > 0) Debug.Log(this + " EnqueueAction " + action + " (count=" + pendingActions.Count + ")");
+	}
+
+	/// <summary>Coroutine d'attente de vidage de la pile d'actions (pour les coroutines type CharacterBrain).</summary>
+	public IEnumerator WaitPendingActions()
+	{
+		while (pendingActions.Count > 0)
+			yield return null;
+	}
+
+	public bool PlayerCanEndTurn() => !AnyActiveRoutinesPlaying() && !HasPendingActions && IsPlayerTurn();
 	
 	public bool PlayerShouldEndTurn() => PlayerCanEndTurn() 
 	                               && !partyCharacters.Any(pc => !pc.IsDead() && pc.HasActions());
 	
 	public bool SelectedCharacterCanUseAction(CharacterAction action) =>
-		!CharacterRoutines.AnyActiveRoutines() && IsPlayerTurn() 
-		                                       && CharacterSelection.TryGetSelectedCharacter(out var selectedCharacter) 
+		!CharacterRoutines.AnyActiveRoutines() && !HasPendingActions && IsPlayerTurn()
+		                                       && CharacterSelection.TryGetSelectedCharacter(out var selectedCharacter)
 		                                       && selectedCharacter.CanUseAction(action);
 
 	public bool SelectedCharacterIsControllable() => IsPlayerTurn() 
@@ -115,9 +143,9 @@ public class GameTurnManager : MonoBehaviour
 			return true;
 
 		if (IsTurnBasedMode())
-			return !IsPlayerTurn() || AnyActiveRoutinesPlaying();
+			return !IsPlayerTurn() || AnyActiveRoutinesPlaying() || HasPendingActions;
 
-		return false;
+		return HasPendingActions;
 	}
 
 	public Coroutine PartyTravel(int levelIndex, int playerStartIndex, bool saveToFile)
@@ -158,6 +186,8 @@ public class GameTurnManager : MonoBehaviour
 		CharacterEntity.onAnyCharacterDead += OnAnyCharacterDead;
 		CharacterEntity.onAnyCharacterMoved += OnAnyCharacterMoved;
 		RoomTrigger.onChanged += OnRoomChanged;
+
+		StartCoroutine(PendingActionsResolver());
 	}
 
 	private void OnDestroy()
@@ -565,15 +595,47 @@ public class GameTurnManager : MonoBehaviour
 	}
 	
 	/// <summary>
+	/// Dépile et exécute les actions de combat en attente (attaques mêlée / distance) une à une :
+	/// une action ne démarre que quand aucune routine de personnage n'est active, et on attend
+	/// que la FSM de son attaquant redevienne idle avant de passer à la suivante.
+	/// </summary>
+	private IEnumerator PendingActionsResolver()
+	{
+		while (true)
+		{
+			if (!resolvingPendingAction && pendingActions.Count > 0 && !AnyActiveRoutinesPlaying())
+			{
+				resolvingPendingAction = true;
+				var action = pendingActions.Dequeue();
+
+				if (action.IsValid())
+				{
+					if (debugMode > 0) Debug.Log(this + " ResolvePendingAction " + action + " (left=" + pendingActions.Count + ")");
+					if (focusWhenCharacterUseAction)
+						cameraPivot.Focus(action.attacker);
+					action.Execute();
+					yield return action.attacker.Routines.WaitIdle();
+				}
+				else if (debugMode > 0) Debug.Log(this + " skip invalid PendingAction " + action);
+
+				resolvingPendingAction = false;
+			}
+
+			yield return null;
+		}
+	}
+
+	/// <summary>
 	/// Version async de l'ancien WaitRoutines() : attend que chaque FSM de perso active
-	/// redevienne idle ("await fsm.WaitUntilIdle()"), plus le waitTime éventuel, frame par frame.
+	/// redevienne idle ("await fsm.WaitUntilIdle()"), que la pile d'actions soit vide,
+	/// plus le waitTime éventuel, frame par frame.
 	/// </summary>
 	private async Task WaitRoutinesAsync()
 	{
 		do
 		{
 			if(debugMode > 1) Debug.Log(this + " WaitRoutines WaitTime=" + waitTime.ToString("N2") + " " + CharacterRoutines.activeInstances.Count + "\n>" + Utils.ArrayStr(CharacterRoutines.activeInstances));
-			
+
 			if (turnBasedMode && CharacterRoutines.AnyActiveRoutines())
 				await Task.WhenAll(CharacterRoutines.GetActiveRoutines().Select(r => r.Fsm ? r.Fsm.WaitUntilIdle() : Task.CompletedTask));
 			else
@@ -582,7 +644,7 @@ public class GameTurnManager : MonoBehaviour
 			if (waitTime > 0)
 				waitTime = Mathf.Max(waitTime - Time.deltaTime, 0f);
 		}
-		while ( (turnBasedMode && CharacterRoutines.AnyActiveRoutines()) || waitTime != 0f);
+		while ( (turnBasedMode && CharacterRoutines.AnyActiveRoutines()) || pendingActions.Count > 0 || waitTime != 0f);
 	}
 	
 	private Task WaitNavigationDirtyAsync() => AsyncWait.DoWhile(NavmeshRebuilder.IsNavigationDirty);
@@ -869,6 +931,7 @@ public class GameTurnManager : MonoBehaviour
 				if (playerTurn) GUILayout.Label("   should end? " + PlayerShouldEndTurn());
 			}
 			if(IsWaiting()) GUILayout.Label("    wait: " + waitTime.ToString("N2"));
+			if(HasPendingActions) GUILayout.Label("    pending actions: " + pendingActions.Count);
 			if (turnBasedMode)
 			{
 				if (CharacterRoutines.AnyActiveRoutines())

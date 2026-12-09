@@ -316,7 +316,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		{
 			Debug.Log(this + " TryRiposte: " + attacker + " " + riposteCount);
 			riposteCount--; // riposte
-			Routines.AssignPerformAttack(attacker, false);
+			GameTurnManager.Instance.EnqueueAction(PendingAction.PerformAttack(this, attacker, false));
 			return true;
 		}
 
