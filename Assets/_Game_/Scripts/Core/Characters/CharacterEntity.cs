@@ -419,15 +419,18 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 				if (target.CanDodge())
 				{
 					target.dodgeCount = Mathf.Max(0, target.dodgeCount - 1);
-					var dodgeRoll = rollDiceToDodge ? target.RollDice() : d20;
-					var dodgeOffset = target.GetDodgeChance() - dodgeRoll;
-					if (dodgeOffset > 0)
+					var dodgeRoll = target.GetDodgeChance() - 10 + target.RollDice();
+					if (dodgeRoll >= d20)
 					{
 						onAttackResult?.Invoke(this, target, AttackResult.Dodge);
 						return AttackResult.Dodge;
 					}
 				}
 			}
+		}
+		else
+		{
+			//TODO implement critical hit
 		}
 			
 		onAttackResult?.Invoke(this, target, AttackResult.Hit);
