@@ -791,6 +791,8 @@ public class GameTurnManager : MonoBehaviour
 
 	private void OnAnyCharacterDamaged(CharacterEntity damaged, DamageInfo dmgInfo, object objectFrom)
 	{
+		Debug.Log(this + " OnAnyCharacterDamaged " + damaged + " by " + objectFrom + " => " + damaged.IsDead());
+		
 		if (!turnBasedMode)
 		{
 			if (damaged.IsEnemyToPlayer())
@@ -801,7 +803,6 @@ public class GameTurnManager : MonoBehaviour
 				}
 			}
 			
-			if(debugMode > 0) Debug.Log(this + " OnAnyCharacterDamaged " + damaged + " by " + objectFrom + " => next first turn is player: " + nextFirstTurnIsPlayer);
 		}
 		else
 		{

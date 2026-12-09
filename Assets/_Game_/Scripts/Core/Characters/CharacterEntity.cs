@@ -886,33 +886,29 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		StopAgent();
 
 		onDamaged?.Invoke(damageInfo.amount);
-		onAnyCharacterDamaged?.Invoke(this, damageInfo, objectFrom);
 		
-		if (GetCurrentHealth() <= 0f)
+		if (GetCurrentHealth() <= 0f && TryKill())
 		{
-			if (TryKill())
+			if (objectFrom is CharacterEntity)
 			{
-				if (objectFrom is CharacterEntity)
+				if (Squad.TryFindSquads(this, out var squads))
 				{
-					if (Squad.TryFindSquads(this, out var squads))
+					foreach (var squad in squads)
 					{
-						foreach (var squad in squads)
-						{
-							squad.AlertAllies(this, objectFrom as CharacterEntity);
-						}
+						squad.AlertAllies(this, objectFrom as CharacterEntity);
 					}
 				}
-				
-				return;
 			}
 		}
-
+		
 		onStatsChanged?.Invoke();
 		
 		if (objectFrom is CharacterEntity)
 		{
 			onDamagedBy?.Invoke(objectFrom as CharacterEntity, damageInfo.amount);
 		}
+		
+		onAnyCharacterDamaged?.Invoke(this, damageInfo, objectFrom);
 	}
 	
 	public bool TryKill()
