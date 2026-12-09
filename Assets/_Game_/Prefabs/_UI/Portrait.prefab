@@ -87,7 +87,7 @@ GameObject:
   - component: {fileID: 1761279792196279751}
   - component: {fileID: 8841845189889243067}
   m_Layer: 5
-  m_Name: ToggleDodge
+  m_Name: ToggleDefend
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -296,7 +296,7 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
@@ -769,7 +769,7 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
@@ -1074,7 +1074,7 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
@@ -1445,7 +1445,7 @@ MonoBehaviour:
   toggleSelected: {fileID: 5859562464840188771}
   toggleHasActions: {fileID: 7129461005193406498}
   toggleTurnBased: {fileID: 4091117547423225140}
-  toggleDodge: {fileID: 8841845189889243067}
+  toggleDefend: {fileID: 8841845189889243067}
   toggleRiposte: {fileID: 6163281083766293050}
   healthSprite: {fileID: 7741850551411540515}
   healthLabel: {fileID: 3746229692758425950}
@@ -1915,7 +1915,7 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1

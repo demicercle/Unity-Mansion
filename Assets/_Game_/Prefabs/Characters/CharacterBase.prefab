@@ -345,6 +345,7 @@ GameObject:
   - component: {fileID: -9001009375405151572}
   - component: {fileID: 4619242293538590057}
   - component: {fileID: -7056101742899210363}
+  - component: {fileID: 5789844275314974716}
   m_Layer: 8
   m_Name: CharacterBase
   m_TagString: Player
@@ -371,6 +372,7 @@ Transform:
   - {fileID: 9096084158670190266}
   - {fileID: 8685941105244977515}
   - {fileID: 7028977729492440801}
+  - {fileID: 5477389384113335132}
   - {fileID: 2502466264985211623}
   - {fileID: 6796695804330276386}
   m_Father: {fileID: 0}
@@ -390,10 +392,6 @@ MonoBehaviour:
   characterData: {fileID: 11400000, guid: f9716a470e779c34ca36480462a12243, type: 2}
   characterCanvas: {fileID: 437776869319342895}
   clearActionsDelay: 3
-  rollDiceToDodge: 1
-  rollDiceOnDefense: 0
-  rollDiceOnRun: 0
-  rollDiceOnRiposte: 0
   canOpenDoors: 0
   visionRange: 4
   defaultAttackHitTime: 1
@@ -503,6 +501,7 @@ MonoBehaviour:
   velocityScale: 1
   shouldSwitchWeaponWhenDamaged: 1
   reloadAnimDuration: 2
+  profile: {fileID: 0}
 --- !u!114 &3789455635990092813
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -746,7 +745,7 @@ MonoBehaviour:
   - 1
   - 1
   - 1
-  tagEntryCosts: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+  tagEntryCosts: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000u
   graphMask:
     value: -1
 --- !u!114 &3402239913564902258
@@ -939,6 +938,21 @@ MonoBehaviour:
   aiPath: {fileID: 3402239913564902258}
   heightTolerance: 0.5
   losCheck: 1
+--- !u!114 &5789844275314974716
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1837400758454604685}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9679e68a0f1144e79c664d9a11ca121, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AstarPathfindingProject::Pathfinding.AIDestinationSetter
+  version: 1073741824
+  target: {fileID: 0}
+  useRotation: 0
 --- !u!1 &3549809914347783905
 GameObject:
   m_ObjectHideFlags: 0
@@ -1201,6 +1215,10 @@ MonoBehaviour:
   useAttackAction: 0
   noLOS: 0
   requiresWeaponReady: 0
+  disableOnTrigger: 0
+  disableOnTurnStart: 0
+  disableOnStart: 0
+  enableOnActionUsed: 0
   maxTriggerCount: -1
   filters: 
 --- !u!1 &5631688854807395945
@@ -1436,6 +1454,67 @@ MonoBehaviour:
   widthScale: 0.59
   color: {r: 0.09710693, g: 1, b: 0, a: 1}
   lineRenderer: {fileID: 4939472226289180237}
+--- !u!1 &8518145312379027006
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5477389384113335132}
+  - component: {fileID: 1920493842005612765}
+  m_Layer: 9
+  m_Name: DefendAttackTrigger
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5477389384113335132
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8518145312379027006}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2682672067756541164}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1920493842005612765
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8518145312379027006}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f9a099e67414fd58832499e8efb2e91, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AttackTrigger
+  selfCharacter: {fileID: 1077634328985660634}
+  triggerRange: 1
+  triggerOnExit: 0
+  triggerOnEnter: 1
+  movingCharacterOnly: 1
+  enemyCharacterOnly: 1
+  meleeWeaponOnly: 0
+  isInstantAttack: 1
+  useAttackAction: 0
+  noLOS: 1
+  requiresWeaponReady: 0
+  disableOnTrigger: 1
+  disableOnTurnStart: 1
+  disableOnStart: 1
+  enableOnActionUsed: 5
+  maxTriggerCount: -1
+  filters: 
 --- !u!1 &8966935663994752954
 GameObject:
   m_ObjectHideFlags: 0

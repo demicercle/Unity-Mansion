@@ -11,7 +11,7 @@ public class CharacterPortrait : MonoBehaviour, IPointerClickHandler, IPointerEn
 {
 	public RawImage rawImage;
 	public TMP_Text nameLabel;
-	public Toggle toggleSelected, toggleHasActions, toggleTurnBased, toggleDodge, toggleRiposte;
+	public Toggle toggleSelected, toggleHasActions, toggleTurnBased, toggleDefend, toggleRiposte;
 	public Image healthSprite;
 	public TMP_Text healthLabel;
 	public TMP_Text actionsLabel;
@@ -123,13 +123,13 @@ public class CharacterPortrait : MonoBehaviour, IPointerClickHandler, IPointerEn
 		if (_assignedCharacter)
 		{
 			toggleTurnBased.isOn = GameTurnManager.Instance.IsTurnBasedMode();
-			toggleDodge.isOn = _assignedCharacter.CanDodge();
-			if (toggleDodge.isOn)
+			toggleDefend.isOn = _assignedCharacter.HasUsedAction(CharacterAction.Defend);
+			/*if (toggleDefend.isOn)
 			{
 				calculatedDodge = _assignedCharacter.GetDodgeChance();
 				if(dodgeLabel1) dodgeLabel1.text = Mathf.RoundToInt(Mathf.Lerp(20, 1, calculatedDodge)) + "+";
 				if(dodgeLabel2) dodgeLabel2.text = "(" + Mathf.RoundToInt( calculatedDodge * 100) + "%)";
-			}
+			}*/
 		}
 	}
 }

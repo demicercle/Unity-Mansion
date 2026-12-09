@@ -153,6 +153,9 @@ public class CharacterEventTrigger : MonoBehaviour
 
 	private void OnAnyCharacterDamaged(CharacterEntity arg1, DamageInfo arg2, object arg3)
 	{
+		if (!gameObject.activeInHierarchy)
+			return;
+		
 		if (arg3 as CharacterEntity == character && CheckState())
 		{
 			StartCoroutine(CheckDead(arg1));

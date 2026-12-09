@@ -4442,11 +4442,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b99513b68f2276348856d1f818f9263c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CharacterTrigger
---- !u!1 &943585673 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 2113469372072591625, guid: 1685a00637c71454e8fc11dcaf81791e, type: 3}
-  m_PrefabInstance: {fileID: 251902895}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &950012086 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 6356768765544130209, guid: 210100f1dda17e44a974f31140c87e34, type: 3}

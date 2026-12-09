@@ -18,6 +18,10 @@ public class AttackTrigger : MonoBehaviour
 	[SerializeField] private bool useAttackAction = false;
 	[SerializeField] private bool noLOS = false;
 	[SerializeField] private bool requiresWeaponReady = true;
+	[SerializeField] private bool disableOnTrigger = false;
+	[SerializeField] private bool disableOnTurnStart = false;
+	[SerializeField] private bool disableOnStart = false;
+	[SerializeField] private CharacterAction enableOnActionUsed = default;
 	[SerializeField] [Min(-1)] private int maxTriggerCount = -1;
 	[SerializeField] private string filters = default;
 	
@@ -40,14 +44,31 @@ public class AttackTrigger : MonoBehaviour
 
 		sphereCollider.radius = triggerRange;
 		sphereCollider.isTrigger = true;
+		selfCharacter.onUseAction += OnCharacterUseAction;
+		selfCharacter.onStatsChanged += OnCharacterStatsChanged;
+		
+		GameTurnManager.Instance.onTurnStarted += OnTurnStarted;
+		GameTurnManager.Instance.onTurnEnded += OnTurnEnded;
+	}
+
+	private void Start()
+	{
+		if(disableOnStart)
+			gameObject.SetActive(false);
+	}
+
+	private void OnDestroy()
+	{
+		selfCharacter.onUseAction -= OnCharacterUseAction;
+		selfCharacter.onStatsChanged -= OnCharacterStatsChanged;
+		
+		GameTurnManager.Instance.onTurnStarted -= OnTurnStarted;
+		GameTurnManager.Instance.onTurnEnded -= OnTurnEnded;
 	}
 
 	private void OnEnable()
 	{
 		sphereCollider.enabled = true;
-		selfCharacter.onStatsChanged += OnCharacterStatsChanged;
-		GameTurnManager.Instance.onTurnStarted += OnTurnChanged;
-		GameTurnManager.Instance.onTurnEnded += OnTurnChanged;
 		if(debugMode > 0) Debug.Log(this + " OnEnable");
 	}
 
@@ -56,9 +77,6 @@ public class AttackTrigger : MonoBehaviour
 		sphereCollider.enabled = false;
 
 		if (!selfCharacter) return;
-		selfCharacter.onStatsChanged -= OnCharacterStatsChanged;
-		GameTurnManager.Instance.onTurnStarted -= OnTurnChanged;
-		GameTurnManager.Instance.onTurnEnded -= OnTurnChanged;
 		if(debugMode > 0) Debug.Log(this + " OnDisable");
 	}
 
@@ -117,6 +135,9 @@ public class AttackTrigger : MonoBehaviour
 				else 
 					selfCharacter.Routines.AssignMoveAndAttack(otherCharacter, !noLOS, useAttackAction);
 				
+				if (disableOnTrigger)
+					gameObject.SetActive(false);
+				
 				//if (debugMode > 0) Debug.Log(this + " in " + selfCharacter + " triggers opportunity attack on " + otherCharacter);
 			}
 		}
@@ -127,10 +148,29 @@ public class AttackTrigger : MonoBehaviour
 		sphereCollider.radius = triggerRange;
 	}
 
-	private void OnTurnChanged()
+	private void OnTurnStarted()
 	{
-		if(selfCharacter.IsCurrentTurn())
+		if (selfCharacter.IsCurrentTurn())
+		{
+			if (disableOnTurnStart)
+				gameObject.SetActive(false);
+		}
+	}
+
+	private void OnTurnEnded()
+	{
+		if (selfCharacter.IsCurrentTurn())
+		{
 			triggeredCharacters.Clear();
+		}
+	}
+
+	private void OnCharacterUseAction(CharacterAction action, object arg)
+	{
+		if (action == enableOnActionUsed)
+		{
+			gameObject.SetActive(true);
+		}
 	}
 	
 	private bool TagCheck(string filters, object obj)

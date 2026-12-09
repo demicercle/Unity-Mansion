@@ -58,6 +58,12 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 {
 	private const float MinFacingDot = 0.9f;
 	private const float MinAttackRange = 0.05f;
+	private const bool rollDiceToDodge = true;
+	public const bool autoDodge = true;
+	private const int autoRiposte = 5;
+	private const bool rollDiceOnDefense = false;
+	private const bool rollDiceOnRun = false;
+	private const bool rollDiceOnRiposte = false;
 
 	private static int[] XP_BY_LEVEL = new int[]
 	{
@@ -154,10 +160,6 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	[SerializeField] private CharacterData characterData;
 	[SerializeField] private Canvas characterCanvas;
 	[SerializeField] private float clearActionsDelay = 3.0f;
-	[SerializeField] private bool rollDiceToDodge = false;
-	[SerializeField] private bool rollDiceOnDefense = false;
-	[SerializeField] private bool rollDiceOnRun = false;
-	[SerializeField] private bool rollDiceOnRiposte = false;
 	[SerializeField] private bool canOpenDoors = false;
 	[Range(0f, 10f)] [SerializeField] private float visionRange = 2.0f; // TODO remove
 	[Min(0f)] [SerializeField] private float defaultAttackHitTime = 1f;
@@ -278,6 +280,8 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 
 	public bool HasUsedAction(CharacterAction action) => usedActions.Contains(action);
 
+	public bool LastActionIs(CharacterAction action) => usedActions.LastOrDefault() == action;
+
 	public bool CanUseAction(CharacterAction _) // TODO
 	{
 		return HasActions();
@@ -319,7 +323,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		return false;
 	}
 
-	public bool CanDodge() => characterData.GetDodgeChance() > 0 && dodgeCount > 0;
+	public bool CanDodge() => (dodgeCount > 0 || autoDodge) && characterData.GetDodgeChance() > 0;
 	
 	public int GetDodgeChance() => Mathf.Clamp(characterData.GetDodgeChance() + GetAttributeValue(CharacterAttribute.Swift) + GetAttributeValue(CharacterAttribute.Special), 1, 20);
 
@@ -416,9 +420,17 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 				if (target.CanDodge())
 				{
 					target.dodgeCount = Mathf.Max(0, target.dodgeCount - 1);
-					if (rollDiceToDodge ? target.RollDice() < target.GetDodgeChance() : target.GetDodgeChance() > d20)
+					var dodgeRoll = rollDiceToDodge ? target.RollDice() : d20;
+					var dodgeOffset = target.GetDodgeChance() - dodgeRoll;
+					if (dodgeOffset > 0)
 					{
 						onAttackResult?.Invoke(this, target, AttackResult.Dodge);
+						
+						if (autoRiposte > 0 && dodgeOffset >= autoRiposte)
+						{
+							target.riposteCount += 1;
+						}
+						
 						return AttackResult.Dodge;
 					}
 				}
@@ -466,7 +478,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		else if (actionType == CharacterAction.Defend)
 		{
 			if (rollDiceOnDefense) RollDice();
-			dodgeCount++;
+			if (!autoDodge) dodgeCount++;
 			FloatingText(LanguageSettings.Main.Defend);
 		}
 		else if (actionType == CharacterAction.Riposte)
