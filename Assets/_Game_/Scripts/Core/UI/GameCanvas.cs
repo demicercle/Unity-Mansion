@@ -43,6 +43,7 @@ public class GameCanvas : MonoBehaviour
 	[SerializeField] private TMP_Text cursorText;
 	[SerializeField] private bool displayHitChance;
 	[SerializeField] private bool displayLastResultDice;
+	[SerializeField] private bool displayWillHit;
 	[SerializeField] private bool displayHitBlocked;
 	[SerializeField] private bool displayHeightMod, displayRangeMod, displayOtherMod;
 
@@ -236,7 +237,7 @@ public class GameCanvas : MonoBehaviour
 				{
 					cursorText.text += StringUtils.Size("<b>" + LanguageSettings.Main.DescribeHitChance(calculatedHitChance) + "</b>", 13);
 					if (displayLastResultDice) cursorText.text += " / " + DicePool.LastResult;
-					cursorText.text += " > " + StringUtils.Colorize(
+					if (displayWillHit) cursorText.text += " > " + StringUtils.Colorize(
 						willHit ? LanguageSettings.Main.WillHit : LanguageSettings.Main.WillMiss,
 						willHit ? hitColor : missColor);
 				}
@@ -267,7 +268,8 @@ public class GameCanvas : MonoBehaviour
 				{
 					cursorText.text += StringUtils.Colorize(StringUtils.Size("\n" + LanguageSettings.Main.HitBlocked, 11), missColor);
 				}
-				
+
+				cursorText.text = cursorText.text.Trim(' ', ':');
 				cursorText.gameObject.SetActive(true);
 			}
 		}
