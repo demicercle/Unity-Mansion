@@ -60,7 +60,6 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	private const float MinAttackRange = 0.05f;
 	private const bool rollDiceToDodge = true;
 	public const bool autoDodge = true;
-	private const int autoRiposte = 5;
 	private const bool rollDiceOnDefense = false;
 	private const bool rollDiceOnRun = false;
 	private const bool rollDiceOnRiposte = false;
@@ -425,12 +424,6 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 					if (dodgeOffset > 0)
 					{
 						onAttackResult?.Invoke(this, target, AttackResult.Dodge);
-						
-						if (autoRiposte > 0 && dodgeOffset >= autoRiposte)
-						{
-							target.riposteCount += 1;
-						}
-						
 						return AttackResult.Dodge;
 					}
 				}

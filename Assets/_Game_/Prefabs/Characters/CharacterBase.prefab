@@ -372,7 +372,6 @@ Transform:
   - {fileID: 9096084158670190266}
   - {fileID: 8685941105244977515}
   - {fileID: 7028977729492440801}
-  - {fileID: 5477389384113335132}
   - {fileID: 2502466264985211623}
   - {fileID: 6796695804330276386}
   m_Father: {fileID: 0}
@@ -1454,67 +1453,6 @@ MonoBehaviour:
   widthScale: 0.59
   color: {r: 0.09710693, g: 1, b: 0, a: 1}
   lineRenderer: {fileID: 4939472226289180237}
---- !u!1 &8518145312379027006
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 5477389384113335132}
-  - component: {fileID: 1920493842005612765}
-  m_Layer: 9
-  m_Name: DefendAttackTrigger
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &5477389384113335132
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8518145312379027006}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 2682672067756541164}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1920493842005612765
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8518145312379027006}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5f9a099e67414fd58832499e8efb2e91, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AttackTrigger
-  selfCharacter: {fileID: 1077634328985660634}
-  triggerRange: 1
-  triggerOnExit: 0
-  triggerOnEnter: 1
-  movingCharacterOnly: 1
-  enemyCharacterOnly: 1
-  meleeWeaponOnly: 0
-  isInstantAttack: 1
-  useAttackAction: 0
-  noLOS: 1
-  requiresWeaponReady: 0
-  disableOnTrigger: 1
-  disableOnTurnStart: 1
-  disableOnStart: 1
-  enableOnActionUsed: 5
-  maxTriggerCount: -1
-  filters: 
 --- !u!1 &8966935663994752954
 GameObject:
   m_ObjectHideFlags: 0
