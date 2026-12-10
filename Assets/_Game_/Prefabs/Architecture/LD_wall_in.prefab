@@ -14,7 +14,7 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 01aa1aa0412bd654cb7dc136a6893198, type: 2}
     - target: {fileID: 3514190105765143150, guid: 9ca1ad7b726938b41989c631ac945ce9, type: 3}
       propertyPath: m_Name
-      value: LD_wall Variant
+      value: LD_wall_in
       objectReference: {fileID: 0}
     - target: {fileID: 4291712624105797844, guid: 9ca1ad7b726938b41989c631ac945ce9, type: 3}
       propertyPath: m_LocalPosition.x
@@ -55,6 +55,26 @@ PrefabInstance:
     - target: {fileID: 4291712624105797844, guid: 9ca1ad7b726938b41989c631ac945ce9, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4512263551671085750, guid: 9ca1ad7b726938b41989c631ac945ce9, type: 3}
+      propertyPath: m_Size.x
+      value: 0.025000002
+      objectReference: {fileID: 0}
+    - target: {fileID: 4512263551671085750, guid: 9ca1ad7b726938b41989c631ac945ce9, type: 3}
+      propertyPath: m_Size.y
+      value: 0.017257433
+      objectReference: {fileID: 0}
+    - target: {fileID: 4512263551671085750, guid: 9ca1ad7b726938b41989c631ac945ce9, type: 3}
+      propertyPath: m_Center.x
+      value: -0.0125
+      objectReference: {fileID: 0}
+    - target: {fileID: 4512263551671085750, guid: 9ca1ad7b726938b41989c631ac945ce9, type: 3}
+      propertyPath: m_Center.y
+      value: 0.008628717
+      objectReference: {fileID: 0}
+    - target: {fileID: 4512263551671085750, guid: 9ca1ad7b726938b41989c631ac945ce9, type: 3}
+      propertyPath: m_Center.z
+      value: -1.0145764e-15
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
