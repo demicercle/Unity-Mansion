@@ -35,8 +35,8 @@ public class CharacterStats : MonoBehaviour
             _lastChar.onStatsChanged -= SelectionChanged;
         }
 
-        hitChance.Setup("Hit Chance", LabelInt(entity.GetHitChance() - 10));
-        dodgeChance.Setup("Dodge Chance", LabelInt(entity.GetDodgeChance() - 10));
+        hitChance.Setup("Hit Chance", LabelInt(entity.GetHitChance()));
+        dodgeChance.Setup("Dodge Chance", LabelInt(entity.GetDodgeChance()));
         stealth.Setup("Stealth", Mathf.RoundToInt(entity.GetStealth() * 100).ToString() + "%");
         damage.Setup("Damage", entity.GetDamageMin() + "-" + entity.GetDamageMax());
         movePoint.Setup("Move points", entity.GetMaxMovePoints().ToString());

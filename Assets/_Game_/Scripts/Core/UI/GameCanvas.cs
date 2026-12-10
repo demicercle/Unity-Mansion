@@ -161,7 +161,7 @@ public class GameCanvas : MonoBehaviour
 		FloatingText(target, Mathf.CeilToInt(damageInfo.amount).ToString());
 	}
 
-	private void OnAttackResult(CharacterEntity arg1, IAttackable arg2, CharacterEntity.AttackResult arg3)
+	private void OnAttackResult(CharacterEntity arg1, IAttackable arg2, CharacterEntity.AttackResult arg3, int d20)
 	{
 		if (arg2 is Component)
 		{
@@ -225,7 +225,7 @@ public class GameCanvas : MonoBehaviour
 																	&& (selectedCharacter.IsEnemyTo(targetCharacter) 
 																	    || (selectedCharacter.IsAiming() && selectedCharacter.WillHit(targetCharacter.gameObject))))
 			{
-				calculatedHitChance = 20 - Mathf.Clamp(selectedCharacter.CalculateHitChance(targetCharacter), 1, 20);
+				calculatedHitChance = selectedCharacter.CalculateHitChance(targetCharacter);
 				willHit = (DicePool.LastResult > 1 && calculatedHitChance < DicePool.LastResult) || DicePool.LastResult >= 20;
 				hitBlocked = selectedCharacter.IsUsingRangeWeapon() && !selectedCharacter.LOSCheck(targetCharacter);
 				

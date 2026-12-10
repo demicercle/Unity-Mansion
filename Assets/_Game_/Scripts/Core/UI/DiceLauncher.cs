@@ -76,7 +76,7 @@ public class DiceLauncher : MonoBehaviour
 		MissCount = 0;
 	}
 
-	private void OnAttackResult(CharacterEntity attacker, IAttackable target, CharacterEntity.AttackResult atkResult)
+	private void OnAttackResult(CharacterEntity attacker, IAttackable target, CharacterEntity.AttackResult atkResult, int d20)
 	{
 		if (atkResult != CharacterEntity.AttackResult.Hit && attacker.InParty())
 		{

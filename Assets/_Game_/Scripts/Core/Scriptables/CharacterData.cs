@@ -77,7 +77,9 @@ public class CharacterData : ScriptableObject
 	[SerializeField] private float maxMovePoints = 3.0f;
 	public float GetMaxMovePoints() => maxMovePoints + GetAttributeValue(CharacterAttribute.Swift);
 	public float GetRunActionExtraMovePoints() => GetMaxMovePoints();
-	[Range(1, 20)] [SerializeField] private int dodgeChance = 10;
+	[SerializeField] private bool canDodge = true;
+	public bool CanDodge() => canDodge;
+	[SerializeField] private int dodgeChance = 0;
 	public int GetDodgeChance() => dodgeChance;
 	
 	[Range(0f, 1f)] [SerializeField] private float stealthValue = 0.09f;

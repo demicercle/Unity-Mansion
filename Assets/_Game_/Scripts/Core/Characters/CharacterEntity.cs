@@ -58,11 +58,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 {
 	private const float MinFacingDot = 0.9f;
 	private const float MinAttackRange = 0.05f;
-	private const bool rollDiceToDodge = true;
-	public const bool autoDodge = true;
-	private const bool rollDiceOnDefense = false;
-	private const bool rollDiceOnRun = false;
-	private const bool rollDiceOnRiposte = false;
+	private const int BaseHitChance = 7;
 
 	private static int[] XP_BY_LEVEL = new int[]
 	{
@@ -137,7 +133,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	public static event System.Action<CharacterEntity> onAnyCharacterMoved;
 	public static event System.Action<CharacterEntity> onAnyCharacterDead;
 	public static event System.Action<CharacterEntity, CharacterAction> onAnyCharacterUsesAction;
-	public static event System.Action<CharacterEntity, IAttackable, AttackResult> onAttackResult;
+	public static event System.Action<CharacterEntity, IAttackable, AttackResult, int> onAttackResult;
 	
 	public event System.Action onSpawned;
 	public event System.Action onStatsChanged;
@@ -322,26 +318,24 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		return false;
 	}
 
-	public bool CanDodge() => (dodgeCount > 0 || autoDodge) && characterData.GetDodgeChance() > 0;
+	public bool CanDodge() => characterData.CanDodge();
 	
-	public int GetDodgeChance() => Mathf.Clamp(characterData.GetDodgeChance() + GetAttributeValue(CharacterAttribute.Swift) + GetAttributeValue(CharacterAttribute.Special), 1, 20);
+	public int GetDodgeChance() => characterData.GetDodgeChance() + GetAttributeValue(CharacterAttribute.Swift) + GetAttributeValue(CharacterAttribute.Special);
 
-	public int GetHitChance() => Mathf.Clamp(currentWeapon.GetHitChance() + GetAttributeValue(currentWeapon.GetWeaponAttribute()) + GetAttributeValue(CharacterAttribute.Special), 1, 20);
+	public int GetHitChance() => currentWeapon.GetHitChance() + GetAttributeValue(currentWeapon.GetWeaponAttribute()) + GetAttributeValue(CharacterAttribute.Special);
 
-	public int GetHitChanceModifiedByRange(IAttackable target) =>
-		GetHitChanceModifiedByRange(GetDistanceTo(target.GetPosition()), target.GetRadius());
+	public int GetHitChanceModifiedByRange(IAttackable target) => GetHitChanceModifiedByRange(GetDistanceTo(target.GetPosition()), target.GetRadius());
 	
 	public int GetHitChanceModifiedByRange(float range, float radius)
 	{
-		return (int)(GetHitChance() *
-		             Mathf.Clamp01(currentWeapon.EvaluateRange(range, GetRadius() + radius)));
+		return Mathf.RoundToInt(currentWeapon.EvaluateRange(range, GetRadius() + radius));
 	}
 
 	public int GetHitChanceHeightModifier(IAttackable target) => GetHitChanceHeightModifier(Mathf.Abs(target.GetPosition().y - GetPosition().y));
 	
 	public int GetHitChanceHeightModifier(float height)
 	{
-		return (int)(currentWeapon.EvaluateHeight(Mathf.Abs(height)) * 20f);
+		return Mathf.RoundToInt(Mathf.Sign(height) * currentWeapon.EvaluateHeight(Mathf.Abs(height)));
 	}
 	
 	public enum AttackResult
@@ -387,17 +381,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 	
 	public int CalculateHitChance(CharacterEntity target)
 	{
-		calculatedHitChance = CalculateHitChance(target.GetReachPosition(), target.GetRadius());
-		
-		if (!IsUsingRangeWeapon())
-		{
-			if (target.CanDodge())
-			{
-				calculatedHitChance = Mathf.RoundToInt(calculatedHitChance * (1f - target.GetDodgeChance() / 20f));
-			}
-		}
-		
-		return Mathf.Clamp(calculatedHitChance, 1, 20);
+		return CalculateHitChance(target.GetReachPosition(), target.GetRadius());
 	}
 	
 	public AttackResult TryHit(CharacterEntity target, int d20)
@@ -406,9 +390,9 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		
 		if(DicePool.debugMode>0) Debug.Log(this + " TryHit " + target + " d20=" + d20 + " hitChance=" + hitChance);
 		
-		if (d20 <= 1 || 20-d20 > hitChance)
+		if (d20 + hitChance < BaseHitChance)
 		{
-			onAttackResult?.Invoke(this, target, AttackResult.Miss);
+			onAttackResult?.Invoke(this, target, AttackResult.Miss, d20);
 			return AttackResult.Miss;
 		}
 
@@ -419,10 +403,11 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 				if (target.CanDodge())
 				{
 					target.dodgeCount = Mathf.Max(0, target.dodgeCount - 1);
-					var dodgeRoll = target.GetDodgeChance() - 10 + target.RollDice();
-					if (dodgeRoll >= d20)
+					
+					var dodgeRoll = target.RollDice();
+					if (dodgeRoll + target.GetDodgeChance() >= d20)
 					{
-						onAttackResult?.Invoke(this, target, AttackResult.Dodge);
+						onAttackResult?.Invoke(this, target, AttackResult.Dodge, d20);
 						return AttackResult.Dodge;
 					}
 				}
@@ -433,7 +418,7 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 			//TODO implement critical hit
 		}
 			
-		onAttackResult?.Invoke(this, target, AttackResult.Hit);
+		onAttackResult?.Invoke(this, target, AttackResult.Hit, d20);
 		return AttackResult.Hit;
 	}
 	
@@ -448,7 +433,6 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		
 		if (actionType == CharacterAction.Run)
 		{
-			if (rollDiceOnRun) RollDice();
 			usedMovePoints -= characterData.GetRunActionExtraMovePoints();
 			FloatingText(LanguageSettings.Main.Run);
 		}
@@ -473,13 +457,11 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 		}
 		else if (actionType == CharacterAction.Defend)
 		{
-			if (rollDiceOnDefense) RollDice();
-			if (!autoDodge) dodgeCount++;
+			dodgeCount++;
 			FloatingText(LanguageSettings.Main.Defend);
 		}
 		else if (actionType == CharacterAction.Riposte)
 		{
-			if (rollDiceOnRiposte) RollDice();
 			riposteCount++;
 			FloatingText(LanguageSettings.Main.Ready);
 		}
@@ -1352,36 +1334,6 @@ public class CharacterEntity : MonoBehaviour, IAttackable
 
 		o = null;
 		return false;
-	}
-
-	/*private bool IsOnLastAgentPath(GameObject go)
-	{
-		if(debugRoutines > 0) DebugDrawer.Line(GetPosition(), go.transform.position, Color.lightPink, 1.0f);
-		var offset = agent.GetHeight() * 0.5f * Vector3.up;
-		var lastPath = agent.GetCurrentPath();
-		for (int i = 1; i < lastPath.Length; i++)
-		{
-			var p0 = lastPath[i - 1] + offset;
-			var p1 = lastPath[i] + offset;
-			if(debugRoutines > 0) DebugDrawer.Line(p0, p1, Color.magenta, 1.0f);
-			if (Physics.Linecast(p0, p1, out var hit, go.layer))
-			{
-				if (hit.collider.gameObject == go)
-				{
-					return true;
-				}
-			}
-		}
-
-		return false;
-	}*/
-
-	public bool ActionUsesDiceRolls(CharacterAction actionType)
-	{
-		return actionType == CharacterAction.Defend ? rollDiceOnDefense :
-			actionType == CharacterAction.Riposte ? rollDiceOnRiposte :
-			actionType == CharacterAction.Run ? rollDiceOnRun :
-			false;
 	}
 
 	public bool InBattle() => GameTurnManager.Instance.IsTurnBasedMode() 

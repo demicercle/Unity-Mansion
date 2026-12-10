@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 26b91483504440d7b3e2d5878f8dde34, type: 3}
   m_Name: WP_Rifle
   m_EditorClassIdentifier: Assembly-CSharp::WeaponData
-  hitChance: 11
+  hitChance: 0
   minDamage: 1
   maxDamage: 3
   lightWeapon: 0

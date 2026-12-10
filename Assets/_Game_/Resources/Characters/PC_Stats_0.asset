@@ -20,9 +20,11 @@ MonoBehaviour:
   smart: 1
   solid: 1
   special: 0
-  remainingPoints: 0
+  attributePoints: 0
+  experiencePoints: 0
   maxActions: 1
   maxMovePoints: 5
-  dodgeChance: 10
+  canDodge: 1
+  dodgeChance: 0
   stealthValue: 0.07
   maxHealth: 6

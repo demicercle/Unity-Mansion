@@ -71,12 +71,13 @@ public class GameLog : MonoBehaviour
 		Clear();
 	}
 
-	private void OnAttackResult(CharacterEntity arg1, IAttackable arg2, CharacterEntity.AttackResult arg3)
+	private void OnAttackResult(CharacterEntity arg1, IAttackable arg2, CharacterEntity.AttackResult arg3, int d20)
 	{
 		 if (arg2 is CharacterEntity)
 		{
-			AppendLine(GetLocalizedLine(18, "<CHARACTER> attacks <TARGET>: <RESULT>")
+			AppendLine(GetLocalizedLine(18, "<CHARACTER> attacks <TARGET> (<d20>): <RESULT>")
 				.Replace("<CHARACTER>", arg1.GetDisplayName())
+				.Replace("<d20>", d20.ToString())
 				.Replace("<TARGET>", (arg2 as CharacterEntity).GetDisplayName())
 				.Replace("<RESULT>", LanguageSettings.Main.AttackResult(arg3)));
 		}

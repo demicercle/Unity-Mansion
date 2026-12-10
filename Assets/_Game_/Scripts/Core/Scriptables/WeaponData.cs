@@ -33,7 +33,7 @@ public class WeaponData : ScriptableObject
 	public int GetHitChance() => hitChance;
 	
 	[Header("Combat")]
-	[Range(1, 20)] [SerializeField] private int hitChance = 10;
+	[SerializeField] private int hitChance = 0;
 	[Range(1, 12)] [SerializeField] private int minDamage = 1;
 	[Range(1, 12)] [SerializeField] private int maxDamage = 1;
 	[SerializeField] private bool lightWeapon;

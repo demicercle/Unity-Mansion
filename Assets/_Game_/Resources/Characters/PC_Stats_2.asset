@@ -24,6 +24,7 @@ MonoBehaviour:
   experiencePoints: 0
   maxActions: 1
   maxMovePoints: 5
-  dodgeChance: 10
+  canDodge: 1
+  dodgeChance: 0
   stealthValue: 0.07
   maxHealth: 6

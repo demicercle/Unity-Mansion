@@ -6,7 +6,6 @@ using UnityEngine.UI;
 public class ActionButton : MonoBehaviour
 {
 	[SerializeField] private CharacterAction actionType;
-	[SerializeField] private Toggle toggleUseDice;
 
 	public string GetTooltipDescription() =>
 		LanguageSettings.GetDialogLines(DialogFiles.main)
@@ -31,8 +30,6 @@ public class ActionButton : MonoBehaviour
 		                      && !GameTurnManager.Instance.IsWaiting()
 		                      && selected.IsControllableByPlayer() 
 		                      && selected.CanUseAction(actionType);
-		
-		toggleUseDice.isOn = selected && selected.ActionUsesDiceRolls(actionType) && selected.CanUseAction(actionType);
 	}
 
 	private void OnButtonClick()

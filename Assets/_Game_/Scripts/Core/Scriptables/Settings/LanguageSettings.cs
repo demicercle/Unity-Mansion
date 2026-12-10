@@ -51,7 +51,7 @@ public class LanguageSettings : ScriptableObject
 
 		public static string DescribeHitChance(int calculatedHitChance)
 		{
-			return GetLine(28, string.Empty).TrimEnd(' ') + " " + calculatedHitChance + "+";
+			return GetLine(28, string.Empty).Trim(' ').TrimStart(':') + (calculatedHitChance >= 0 ? "+" : "-") + Mathf.Abs(calculatedHitChance);
 		}
 	}
 
