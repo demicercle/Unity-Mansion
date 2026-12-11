@@ -38,7 +38,8 @@ Material:
     - _Offset: -0.02
     - _Smoothness: 0
     - _Tile: 0.13
-    m_Colors: []
+    m_Colors:
+    - _Color: {r: 0.5943396, g: 0.5943396, b: 0.5943396, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &6186041229292022048
