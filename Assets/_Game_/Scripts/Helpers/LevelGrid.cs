@@ -15,7 +15,17 @@ public class LevelGrid : MonoBehaviour
 
 	private Grid grid;
 
-	public float CellSize => cellSize;
+	public float CellSize
+	{
+		get => cellSize;
+		set
+		{
+			cellSize = Mathf.Max(0.01f, value);
+			var unityGrid = GetComponent<Grid>();
+			unityGrid.cellSize = new Vector3(cellSize, 0f, cellSize);
+			Utils.SetDirty(this, unityGrid);
+		}
+	}
 	public Vector3 Offset => offset;
 
 	public Vector3 CellToWorld(Vector3Int cell) => GetComponent<Grid>().CellToWorld(cell) + offset;

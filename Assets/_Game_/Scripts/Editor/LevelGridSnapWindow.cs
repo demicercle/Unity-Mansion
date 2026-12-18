@@ -62,7 +62,15 @@ public class LevelGridSnapWindow : EditorWindow
 			return;
 		}
 
-		EditorGUILayout.LabelField("Grid", $"cellSize {levelGrid.CellSize}");
+		EditorGUI.BeginChangeCheck();
+		var newCellSize = EditorGUILayout.FloatField("Cell Size", levelGrid.CellSize);
+		if (EditorGUI.EndChangeCheck())
+		{
+			Undo.RecordObject(levelGrid, "Change Cell Size");
+			Undo.RecordObject(levelGrid.GetComponent<Grid>(), "Change Cell Size");
+			levelGrid.CellSize = newCellSize;
+			SceneView.RepaintAll();
+		}
 		EditorGUI.BeginChangeCheck();
 		centerOffset = EditorGUILayout.Vector3Field("Center Offset", centerOffset);
 		if (EditorGUI.EndChangeCheck()) SceneView.RepaintAll();
