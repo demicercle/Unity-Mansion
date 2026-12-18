@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 3707570885431278476}
   - component: {fileID: 4093696222227633728}
   - component: {fileID: 1999162733985184059}
+  - component: {fileID: 4088869138491439711}
   m_Layer: 0
   m_Name: LevelBase
   m_TagString: Untagged
@@ -194,6 +195,24 @@ MonoBehaviour:
   worldHeight: 7.25
   enemySpreadHP: 0
   hpMaxSpread: 1
+--- !u!114 &4088869138491439711
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2113469372072591625}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fef8fcb3ea3f84f4b8925ef55fa46e18, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LevelGrid
+  cellFillColor: {r: 0, g: 1, b: 0, a: 0.4745098}
+  cellLineColor: {r: 0, g: 1, b: 0, a: 1}
+  extends: {x: 0, y: 0}
+  cellSize: 2.5
+  nodeSize: 0.5
+  offset: {x: 1.25, y: 1.25, z: 0}
 --- !u!1 &2233729156539003407
 GameObject:
   m_ObjectHideFlags: 0
