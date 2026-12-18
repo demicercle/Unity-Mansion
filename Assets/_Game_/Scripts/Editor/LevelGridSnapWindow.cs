@@ -9,6 +9,7 @@ public class LevelGridSnapWindow : EditorWindow
 	private bool snapY;
 	private bool drawGrid;
 	private Vector3 centerOffset;
+	private int subdivisionCount = 1;
 	private float rotateStep = 90f;
 
 	[MenuItem("Tools/Level/Grid Snap")]
@@ -27,6 +28,8 @@ public class LevelGridSnapWindow : EditorWindow
 		if (!drawGrid || !levelGrid || Event.current.type != EventType.Repaint) return;
 		var cellSize = levelGrid.CellSize;
 		if (cellSize <= 0f) return;
+		var subdivisions = Mathf.Max(1, subdivisionCount);
+		var step = cellSize / subdivisions;
 
 		var center = levelGrid.CellToWorld(levelGrid.WorldToCell(sceneView.pivot - centerOffset)) + centerOffset;
 		var camera = sceneView.camera;
@@ -36,16 +39,18 @@ public class LevelGridSnapWindow : EditorWindow
 			: 2f * distance * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
 		var visibleWidth = visibleHeight * camera.aspect;
 		var visibleRadius = Mathf.Sqrt(visibleWidth * visibleWidth + visibleHeight * visibleHeight) * 0.5f;
-		var radius = Mathf.Clamp(Mathf.CeilToInt(visibleRadius / cellSize) + 1, 1, MaxDrawRadius);
-		var extent = (radius + 0.5f) * cellSize;
+		var radius = Mathf.Clamp(Mathf.CeilToInt(visibleRadius / step) + 1, 1, MaxDrawRadius);
+		var extent = (radius + 0.5f * subdivisions) * step;
 
 		var previousColor = Handles.color;
-		Handles.color = new Color(0f, 1f, 0f, 0.35f);
+		var majorColor = new Color(0f, 1f, 0f, 0.35f);
+		var minorColor = new Color(0f, 1f, 0f, 0.15f);
 		for (int i = -radius; i <= radius + 1; i++)
 		{
-			var offset = (i - 0.5f) * cellSize;
+			var offset = (i - 0.5f * subdivisions) * step;
 			var x = center.x + offset;
 			var z = center.z + offset;
+			Handles.color = i % subdivisions == 0 ? majorColor : minorColor;
 			Handles.DrawLine(new Vector3(x, center.y, center.z - extent), new Vector3(x, center.y, center.z + extent));
 			Handles.DrawLine(new Vector3(center.x - extent, center.y, z), new Vector3(center.x + extent, center.y, z));
 		}
@@ -71,6 +76,9 @@ public class LevelGridSnapWindow : EditorWindow
 			levelGrid.CellSize = newCellSize;
 			SceneView.RepaintAll();
 		}
+		EditorGUI.BeginChangeCheck();
+		subdivisionCount = Mathf.Max(1, EditorGUILayout.IntField("Subdivision Count", subdivisionCount));
+		if (EditorGUI.EndChangeCheck()) SceneView.RepaintAll();
 		EditorGUI.BeginChangeCheck();
 		centerOffset = EditorGUILayout.Vector3Field("Center Offset", centerOffset);
 		if (EditorGUI.EndChangeCheck()) SceneView.RepaintAll();
@@ -100,11 +108,30 @@ public class LevelGridSnapWindow : EditorWindow
 		foreach (var t in selection)
 		{
 			Undo.RecordObject(t, "Snap To Grid");
-			var snapped = levelGrid.SnapToWorld(t.position - centerOffset) + centerOffset;
-			if (!snapY) snapped.y = t.position.y;
-			t.position = snapped;
+			t.position = SnapToGrid(t.position);
 		}
 		Undo.CollapseUndoOperations(group);
+	}
+
+	private Vector3 SnapToGrid(Vector3 world)
+	{
+		var subdivisions = Mathf.Max(1, subdivisionCount);
+		var step = levelGrid.CellSize / subdivisions;
+		var relative = world - centerOffset;
+		var cellCenter = levelGrid.SnapToWorld(relative);
+		var snapped = new Vector3(
+			SnapAxis(relative.x, cellCenter.x, step, subdivisions),
+			cellCenter.y,
+			SnapAxis(relative.z, cellCenter.z, step, subdivisions)) + centerOffset;
+		if (!snapY) snapped.y = world.y;
+		return snapped;
+	}
+
+	private static float SnapAxis(float value, float cellCenter, float step, int subdivisions)
+	{
+		var index = Mathf.FloorToInt((value - cellCenter) / step + 0.5f * subdivisions);
+		index = Mathf.Clamp(index, 0, subdivisions - 1);
+		return cellCenter + (index - 0.5f * (subdivisions - 1)) * step;
 	}
 
 	private void RotateSelection(Transform[] selection, float angle)
