@@ -189,9 +189,30 @@ public class RoomGeneratorWindow : EditorWindow
 		SceneManager.MoveGameObjectToScene(instance, root.gameObject.scene);
 		instance.transform.SetParent(root, true);
 		var rotation = Quaternion.Euler(0f, yaw, 0f) * prefab.transform.rotation;
+		var target = world + rotation * localOffset;
 		instance.transform.rotation = rotation;
-		instance.transform.position = world + rotation * localOffset;
+		instance.transform.position = target;
+		if (TryGetMeshBounds(instance, out var bounds))
+		{
+			var correction = target - bounds.center;
+			correction.y = 0f;
+			instance.transform.position += correction;
+		}
 		return instance;
+	}
+
+	private static bool TryGetMeshBounds(GameObject instance, out Bounds bounds)
+	{
+		var renderers = instance.GetComponentsInChildren<MeshRenderer>();
+		if (renderers.Length == 0)
+		{
+			bounds = default;
+			return false;
+		}
+		bounds = renderers[0].bounds;
+		for (int i = 1; i < renderers.Length; i++)
+			bounds.Encapsulate(renderers[i].bounds);
+		return true;
 	}
 
 	private List<Vector3> FindDoorPositions()
