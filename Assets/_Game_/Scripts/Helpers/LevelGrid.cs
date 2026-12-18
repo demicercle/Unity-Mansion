@@ -17,7 +17,6 @@ public class LevelGrid : MonoBehaviour
 
 	public float CellSize => cellSize;
 	public Vector3 Offset => offset;
-	public Vector2Int Extends => extends;
 
 	public Vector3 CellToWorld(Vector3Int cell) => GetComponent<Grid>().CellToWorld(cell) + offset;
 
@@ -64,18 +63,11 @@ public class LevelGrid : MonoBehaviour
 		if (!enabled) return;
 		if (!grid) grid = GetComponent<Grid>();
 		grid.cellSize = new Vector3(cellSize,0,cellSize);
-		for (int x = -extends.x; x < extends.x; x++)
-		{
-			for (int y = -extends.y; y < extends.y; y++)
-			{
-				var cell = new Vector3Int(x, 0, y);
-				var world = grid.CellToWorld(cell) + offset;
-				Gizmos.color = cellFillColor;
-				Gizmos.DrawCube(world, grid.cellSize);
-				Gizmos.color = cellLineColor;
-				Gizmos.DrawWireCube(world, grid.cellSize);
-			}
-		}
+		var world = grid.CellToWorld(Vector3Int.zero) + offset;
+		Gizmos.color = cellFillColor;
+		Gizmos.DrawCube(world, grid.cellSize);
+		Gizmos.color = cellLineColor;
+		Gizmos.DrawWireCube(world, grid.cellSize);
 	}
 
 	private void Awake()

@@ -103,7 +103,7 @@ public class RoomGeneratorWindow : EditorWindow
 			return;
 		}
 
-		EditorGUILayout.LabelField("Grid", $"cellSize {levelGrid.CellSize}, extends {levelGrid.Extends}");
+		EditorGUILayout.LabelField("Grid", $"cellSize {levelGrid.CellSize}");
 		EditorGUI.BeginChangeCheck();
 		roomName = EditorGUILayout.TextField("Room Name", roomName);
 		originCell = EditorGUILayout.Vector2IntField("Origin Cell", originCell);

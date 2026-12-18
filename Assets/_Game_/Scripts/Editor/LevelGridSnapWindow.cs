@@ -20,7 +20,7 @@ public class LevelGridSnapWindow : EditorWindow
 			return;
 		}
 
-		EditorGUILayout.LabelField("Grid", $"cellSize {levelGrid.CellSize}, extends {levelGrid.Extends}");
+		EditorGUILayout.LabelField("Grid", $"cellSize {levelGrid.CellSize}");
 		snapY = EditorGUILayout.Toggle("Snap Y", snapY);
 		rotateStep = EditorGUILayout.FloatField("Rotate Step", rotateStep);
 
