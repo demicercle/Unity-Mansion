@@ -51,7 +51,7 @@ public class LevelGrid : MonoBehaviour
 	[ContextMenu("Update Camera Bounds")]
 	void UpdateCameraBounds()
 	{
-		var cameraPivot = FindObjectsByType<CameraPivot>(default).FirstOrDefault();
+		var cameraPivot = FindObjectsByType<CameraPivot>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).FirstOrDefault();
 		if (cameraPivot != null)
 		{ 
 			cameraPivot.SetWorldBounds(new Bounds(default, new Vector3(extends.x * 2 * cellSize, cameraPivot.GetWorldBounds().size.y, extends.y * 2 * cellSize)));
