@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -8,6 +9,23 @@ using UnityEngine.SceneManagement;
 public class RoomGeneratorWindow : EditorWindow
 {
 	private const string PrefabFolder = "Assets/_Game_/Prefabs/Architecture/";
+	private const string PrefsKey = "RoomGeneratorWindow.Settings";
+
+	[Serializable]
+	private class PrefsData
+	{
+		public string roomName = "Room";
+		public Vector2Int originCell = Vector2Int.zero;
+		public Vector2Int sizeCells = new Vector2Int(4, 4);
+		public float height;
+		public string floorPrefabPath = PrefabFolder + "LD_floorFull.prefab";
+		public string wallPrefabPath = PrefabFolder + "LD_wall.prefab";
+		public string doorwayPrefabPath = PrefabFolder + "LD_wallDoorway.prefab";
+		public Vector3 floorOffset;
+		public Vector3 wallOffset;
+		public float wallYawOffset;
+		public float doorDetectionRadius = 1.5f;
+	}
 
 	private LevelGrid levelGrid;
 	private string roomName = "Room";
@@ -30,10 +48,50 @@ public class RoomGeneratorWindow : EditorWindow
 
 	private void OnEnable()
 	{
-		floorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + "LD_floorFull.prefab");
-		wallPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + "LD_wall.prefab");
-		doorwayPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + "LD_wallDoorway.prefab");
+		var data = EditorPrefs.HasKey(PrefsKey)
+			? JsonUtility.FromJson<PrefsData>(EditorPrefs.GetString(PrefsKey))
+			: new PrefsData();
+		if (data == null) data = new PrefsData();
+
+		roomName = data.roomName ?? "Room";
+		originCell = data.originCell;
+		sizeCells = Vector2Int.Max(data.sizeCells, Vector2Int.one);
+		height = data.height;
+		floorOffset = data.floorOffset;
+		wallOffset = data.wallOffset;
+		wallYawOffset = data.wallYawOffset;
+		doorDetectionRadius = data.doorDetectionRadius;
+		floorPrefab = LoadPrefab(data.floorPrefabPath);
+		wallPrefab = LoadPrefab(data.wallPrefabPath);
+		doorwayPrefab = LoadPrefab(data.doorwayPrefabPath);
 	}
+
+	private void SavePrefs()
+	{
+		var data = new PrefsData
+		{
+			roomName = roomName,
+			originCell = originCell,
+			sizeCells = sizeCells,
+			height = height,
+			floorPrefabPath = GetPrefabPath(floorPrefab),
+			wallPrefabPath = GetPrefabPath(wallPrefab),
+			doorwayPrefabPath = GetPrefabPath(doorwayPrefab),
+			floorOffset = floorOffset,
+			wallOffset = wallOffset,
+			wallYawOffset = wallYawOffset,
+			doorDetectionRadius = doorDetectionRadius
+		};
+		EditorPrefs.SetString(PrefsKey, JsonUtility.ToJson(data));
+	}
+
+	private static GameObject LoadPrefab(string path) => string.IsNullOrEmpty(path)
+		? null
+		: AssetDatabase.LoadAssetAtPath<GameObject>(path);
+
+	private static string GetPrefabPath(GameObject prefab) => prefab
+		? AssetDatabase.GetAssetPath(prefab)
+		: string.Empty;
 
 	private void OnGUI()
 	{
@@ -46,6 +104,7 @@ public class RoomGeneratorWindow : EditorWindow
 		}
 
 		EditorGUILayout.LabelField("Grid", $"cellSize {levelGrid.CellSize}, extends {levelGrid.Extends}");
+		EditorGUI.BeginChangeCheck();
 		roomName = EditorGUILayout.TextField("Room Name", roomName);
 		originCell = EditorGUILayout.Vector2IntField("Origin Cell", originCell);
 		sizeCells = EditorGUILayout.Vector2IntField("Size (cells)", sizeCells);
@@ -56,10 +115,12 @@ public class RoomGeneratorWindow : EditorWindow
 		floorPrefab = (GameObject)EditorGUILayout.ObjectField("Floor Prefab", floorPrefab, typeof(GameObject), false);
 		wallPrefab = (GameObject)EditorGUILayout.ObjectField("Wall Prefab", wallPrefab, typeof(GameObject), false);
 		doorwayPrefab = (GameObject)EditorGUILayout.ObjectField("Doorway Prefab", doorwayPrefab, typeof(GameObject), false);
-		floorOffset = EditorGUILayout.Vector3Field("Floor Offset", floorOffset);
-		wallOffset = EditorGUILayout.Vector3Field("Wall Offset", wallOffset);
+		floorOffset = EditorGUILayout.Vector3Field("Floor Offset (local)", floorOffset);
+		wallOffset = EditorGUILayout.Vector3Field("Wall Offset (local)", wallOffset);
 		wallYawOffset = EditorGUILayout.FloatField("Wall Yaw Offset", wallYawOffset);
 		doorDetectionRadius = EditorGUILayout.FloatField("Door Detection Radius", doorDetectionRadius);
+		if (EditorGUI.EndChangeCheck()) SavePrefs();
+
 		parentTransform = (Transform)EditorGUILayout.ObjectField("Parent (optional)", parentTransform, typeof(Transform), true);
 
 		EditorGUILayout.Space();
@@ -90,8 +151,8 @@ public class RoomGeneratorWindow : EditorWindow
 			for (int z = 0; z < sizeCells.y; z++)
 			{
 				var cell = new Vector3Int(originCell.x + x, 0, originCell.y + z);
-				var world = levelGrid.CellToWorld(cell) + Vector3.up * height + floorOffset;
-				Spawn(floorPrefab, world, 0f, root.transform);
+				var world = levelGrid.CellToWorld(cell) + Vector3.up * height;
+				Spawn(floorPrefab, world, 0f, floorOffset, root.transform);
 
 				TrySpawnWall(cell, new Vector3Int(-1, 0, 0), 90f, root.transform);
 				TrySpawnWall(cell, new Vector3Int(1, 0, 0), 270f, root.transform);
@@ -114,21 +175,22 @@ public class RoomGeneratorWindow : EditorWindow
 		if (inside) return;
 
 		var world = (levelGrid.CellToWorld(cell) + levelGrid.CellToWorld(neighbor)) * 0.5f
-			+ Vector3.up * height + wallOffset;
+			+ Vector3.up * height;
 		var prefab = wallPrefab;
 		if (doorwayPrefab && doorPositions.Any(d => Vector3.Distance(d, world) <= doorDetectionRadius))
 			prefab = doorwayPrefab;
-		Spawn(prefab, world, baseYaw + wallYawOffset, root);
+		Spawn(prefab, world, baseYaw + wallYawOffset, wallOffset, root);
 	}
 
-	private GameObject Spawn(GameObject prefab, Vector3 world, float yaw, Transform root)
+	private GameObject Spawn(GameObject prefab, Vector3 world, float yaw, Vector3 localOffset, Transform root)
 	{
 		var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
 		Undo.RegisterCreatedObjectUndo(instance, "Generate Room");
 		SceneManager.MoveGameObjectToScene(instance, root.gameObject.scene);
 		instance.transform.SetParent(root, true);
-		instance.transform.position = world;
-		instance.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+		var rotation = Quaternion.Euler(0f, yaw, 0f) * prefab.transform.rotation;
+		instance.transform.rotation = rotation;
+		instance.transform.position = world + rotation * localOffset;
 		return instance;
 	}
 
