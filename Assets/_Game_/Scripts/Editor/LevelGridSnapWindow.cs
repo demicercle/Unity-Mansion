@@ -8,6 +8,7 @@ public class LevelGridSnapWindow : EditorWindow
 	private LevelGrid levelGrid;
 	private bool snapY;
 	private bool drawGrid;
+	private Vector3 centerOffset;
 	private float rotateStep = 90f;
 
 	[MenuItem("Tools/Level/Grid Snap")]
@@ -27,7 +28,7 @@ public class LevelGridSnapWindow : EditorWindow
 		var cellSize = levelGrid.CellSize;
 		if (cellSize <= 0f) return;
 
-		var center = levelGrid.CellToWorld(levelGrid.WorldToCell(sceneView.pivot));
+		var center = levelGrid.CellToWorld(levelGrid.WorldToCell(sceneView.pivot - centerOffset)) + centerOffset;
 		var camera = sceneView.camera;
 		var distance = Vector3.Distance(camera.transform.position, sceneView.pivot);
 		var visibleHeight = camera.orthographic
@@ -62,6 +63,9 @@ public class LevelGridSnapWindow : EditorWindow
 		}
 
 		EditorGUILayout.LabelField("Grid", $"cellSize {levelGrid.CellSize}");
+		EditorGUI.BeginChangeCheck();
+		centerOffset = EditorGUILayout.Vector3Field("Center Offset", centerOffset);
+		if (EditorGUI.EndChangeCheck()) SceneView.RepaintAll();
 		var drawGridEnabled = EditorGUILayout.Toggle("Draw Grid", drawGrid);
 		if (drawGridEnabled != drawGrid)
 		{
@@ -88,7 +92,7 @@ public class LevelGridSnapWindow : EditorWindow
 		foreach (var t in selection)
 		{
 			Undo.RecordObject(t, "Snap To Grid");
-			var snapped = levelGrid.SnapToWorld(t.position);
+			var snapped = levelGrid.SnapToWorld(t.position - centerOffset) + centerOffset;
 			if (!snapY) snapped.y = t.position.y;
 			t.position = snapped;
 		}
