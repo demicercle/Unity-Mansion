@@ -15,6 +15,16 @@ public class LevelGrid : MonoBehaviour
 
 	private Grid grid;
 
+	public float CellSize => cellSize;
+	public Vector3 Offset => offset;
+	public Vector2Int Extends => extends;
+
+	public Vector3 CellToWorld(Vector3Int cell) => GetComponent<Grid>().CellToWorld(cell) + offset;
+
+	public Vector3Int WorldToCell(Vector3 world) => GetComponent<Grid>().WorldToCell(world - offset);
+
+	public Vector3 SnapToWorld(Vector3 world) => CellToWorld(WorldToCell(world));
+
 	[ContextMenu("Update AStar")]
 	void UpdateAStar()
 	{
