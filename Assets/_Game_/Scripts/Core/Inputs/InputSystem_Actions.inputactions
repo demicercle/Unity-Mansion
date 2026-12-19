@@ -34,6 +34,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "EscapeEditor",
+                    "type": "Button",
+                    "id": "2351f5ef-2615-4d31-8bb9-33d2fae907d1",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "Look",
                     "type": "Value",
                     "id": "6b444451-8a00-4d00-a97e-f47457f736a8",
@@ -112,12 +121,21 @@
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": false
+                    "initialStateCheck": true
                 },
                 {
                     "name": "Action_Run",
                     "type": "Button",
                     "id": "947b221a-11b1-4a16-a23f-0ebfe16ddc51",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Action_Defend",
+                    "type": "Button",
+                    "id": "6b7a97a1-5d89-49d7-8c8f-5b2c7465c924",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -163,6 +181,42 @@
                     "name": "HighlightObjects",
                     "type": "Button",
                     "id": "0d3ed21d-b571-4d99-b344-69e2d1d49259",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "SelectParty1",
+                    "type": "Button",
+                    "id": "a90aafa0-58ff-4a36-ade9-551a55f436bb",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "SelectParty2",
+                    "type": "Button",
+                    "id": "b12f08dc-f626-40d9-9b4d-3a08239d5bb4",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "SelectParty3",
+                    "type": "Button",
+                    "id": "d7143e86-141c-4962-8f2b-3efa84825219",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "ToggleAim",
+                    "type": "Button",
+                    "id": "e808b77e-2138-45b9-9858-4e0b6b06c1ed",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -321,6 +375,28 @@
                     "processors": "",
                     "groups": "",
                     "action": "Escape",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "445235f4-ab54-4915-b937-29fc1aa25aad",
+                    "path": "<Keyboard>/f1",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Escape",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "66d460d3-5714-461c-9425-20ffb4537067",
+                    "path": "<Keyboard>/escape",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "EscapeEditor",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -580,7 +656,7 @@
                 {
                     "name": "",
                     "id": "ae6cedde-5fd3-4378-ad4f-84123dc86bdd",
-                    "path": "<Keyboard>/enter",
+                    "path": "<Keyboard>/space",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
@@ -590,11 +666,11 @@
                 },
                 {
                     "name": "",
-                    "id": "c3e0ad32-e40e-4485-b595-40a106c4724e",
-                    "path": "<Keyboard>/numpadEnter",
+                    "id": "6ecde565-b81c-4bf7-ae95-8a09ebd27ada",
+                    "path": "<Keyboard>/space",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": ";Touch",
                     "action": "EndTurn",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -607,6 +683,17 @@
                     "processors": "",
                     "groups": "",
                     "action": "Action_Run",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "9a6d7b2c-46d4-4570-8d4f-ed88740e8bd1",
+                    "path": "<Keyboard>/h",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Action_Defend",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -706,6 +793,72 @@
                     "processors": "",
                     "groups": "",
                     "action": "HighlightObjects",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e9834a6d-00c5-4d51-849d-4b278b308409",
+                    "path": "<Keyboard>/1",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "SelectParty1",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "d0ded1fd-52a1-427a-a9f5-9c350d4996f7",
+                    "path": "<Keyboard>/2",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "SelectParty2",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b4a60f4b-46cd-4a2d-82ad-05cf86dacfa6",
+                    "path": "<Keyboard>/3",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "SelectParty3",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "3f8c155d-9554-4f13-a0f2-d0cf9c16c617",
+                    "path": "<Keyboard>/leftCtrl",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "ToggleAim",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "709d5aeb-1a01-4c29-9a6d-2eb5818e2421",
+                    "path": "<Keyboard>/rightCtrl",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "ToggleAim",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "7a3298e3-cd22-42ae-91ad-851a950e4cd5",
+                    "path": "<Keyboard>/c",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "ToggleAim",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

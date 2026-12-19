@@ -1,13 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 
 
 public class GameLog : MonoBehaviour
 {
+	public static GameLog Instance { get; private set; }
+	
 	[SerializeField] private TMP_Text linePrefab;
-	[SerializeField] private bool noLog;
 	[SerializeField] [Min(-1)] private int maxLines = 3;
 	//[SerializeField] private AnimationCurve alphaCurve = AnimationCurve.EaseInOut(0,1,1,0);
 	[SerializeField] [Range(0.1f, 10)] private float fadeDuration = 1f;
@@ -25,7 +27,7 @@ public class GameLog : MonoBehaviour
 		lines[0].text = text;
 		lines[0].gameObject.SetActive(true);
 		
-		if(!noLog) Debug.Log("GameLog> <b>" + text + "</b>");
+		Debug.Log("GameLog> <b>" + text + "</b>");
 	}
 	
 	private GameTurnManager gameTurnManager => GameTurnManager.Instance;
@@ -34,6 +36,7 @@ public class GameLog : MonoBehaviour
 
 	private void Awake()
 	{
+		Instance = this;
 		if(!linePrefab) Debug.LogError(this + " has no line prefab");
 		linePrefab.gameObject.SetActive(false);
 	}
@@ -42,11 +45,12 @@ public class GameLog : MonoBehaviour
 	{
 		gameTurnManager.onTurnEnded += TurnEnded;
 		gameTurnManager.onTurnStarted += TurnStarted;
-		CharacterController.onAnyCharacterUsesAction += OnAnyCharacterUsesAction;
-		CharacterController.onAddedToParty += CharacterAddedToParty;
-		CharacterController.onRemovedFromParty += CharacterRemovedFromParty;
-		CharacterController.onAnyCharacterDamaged += OnAnyCharacterDamaged;
-		CharacterController.onAnyCharacterHealed += OnAnyCharacterHealed;
+		CharacterEntity.onAnyCharacterUsesAction += OnAnyCharacterUsesAction;
+		CharacterEntity.onAddedToParty += CharacterAddedToParty;
+		CharacterEntity.onRemovedFromParty += CharacterRemovedFromParty;
+		CharacterEntity.onAnyCharacterDamaged += OnAnyCharacterDamaged;
+		CharacterEntity.onAnyCharacterHealed += OnAnyCharacterHealed;
+		CharacterEntity.onAttackResult += OnAttackResult;
 		Inventory.onAnyItemAdded += OnItemAdded;
 		Inventory.onAnyItemRemoved += OnItemRemoved;
 	}
@@ -55,23 +59,36 @@ public class GameLog : MonoBehaviour
 	{
 		gameTurnManager.onTurnEnded -= TurnEnded;
 		gameTurnManager.onTurnStarted -= TurnStarted;
-		CharacterController.onAnyCharacterUsesAction -= OnAnyCharacterUsesAction;
-		CharacterController.onAddedToParty -= CharacterAddedToParty;
-		CharacterController.onRemovedFromParty -= CharacterRemovedFromParty;
-		CharacterController.onAnyCharacterDamaged -= OnAnyCharacterDamaged;
-		CharacterController.onAnyCharacterHealed -= OnAnyCharacterHealed;
+		CharacterEntity.onAnyCharacterUsesAction -= OnAnyCharacterUsesAction;
+		CharacterEntity.onAddedToParty -= CharacterAddedToParty;
+		CharacterEntity.onRemovedFromParty -= CharacterRemovedFromParty;
+		CharacterEntity.onAnyCharacterDamaged -= OnAnyCharacterDamaged;
+		CharacterEntity.onAnyCharacterHealed -= OnAnyCharacterHealed;
+		CharacterEntity.onAttackResult -= OnAttackResult;
 		Inventory.onAnyItemAdded -= OnItemAdded;
 		Inventory.onAnyItemRemoved -= OnItemRemoved;
 
 		Clear();
 	}
 
-	private void CharacterAddedToParty(CharacterController character)
+	private void OnAttackResult(CharacterEntity arg1, IAttackable arg2, CharacterEntity.AttackResult arg3, int d20)
+	{
+		 if (arg2 is CharacterEntity)
+		{
+			AppendLine(GetLocalizedLine(18, "<CHARACTER> attacks <TARGET> (<d20>): <RESULT>")
+				.Replace("<CHARACTER>", arg1.GetDisplayName())
+				.Replace("<d20>", d20.ToString())
+				.Replace("<TARGET>", (arg2 as CharacterEntity).GetDisplayName())
+				.Replace("<RESULT>", LanguageSettings.Main.AttackResult(arg3)));
+		}
+	}
+
+	private void CharacterAddedToParty(CharacterEntity character)
 	{
 		//TODO
 	}
 
-	private void CharacterRemovedFromParty(CharacterController character)
+	private void CharacterRemovedFromParty(CharacterEntity character)
 	{
 		//TODO
 	}
@@ -79,50 +96,50 @@ public class GameLog : MonoBehaviour
 	private void OnItemAdded(Inventory inventory, ItemData item)
 	{
 		AppendLine(GetLocalizedLine(13, "<CHARACTER> receives item <ITEM>")
-			.Replace("<CHARACTER>", inventory.TryGetComponent(out CharacterController character) ? character.GetDisplayName() : "???")
+			.Replace("<CHARACTER>", inventory.TryGetComponent(out CharacterEntity character) ? character.GetDisplayName() : "???")
 			.Replace("<ITEM>", item.GetDisplayName()));
 	}
 
 	private void OnItemRemoved(Inventory inventory, ItemData item)
 	{
 		AppendLine(GetLocalizedLine(14, "<CHARACTER> looses item <ITEM>")
-			.Replace("<CHARACTER>", inventory.TryGetComponent(out CharacterController character) ? character.GetDisplayName() : "???")
+			.Replace("<CHARACTER>", inventory.TryGetComponent(out CharacterEntity character) ? character.GetDisplayName() : "???")
 			.Replace("<ITEM>", item.GetDisplayName()));
 	}
 
 	private void TurnStarted()
 	{
-		AppendLine(GetLocalizedLine(10, "Turn Started"));
+//		AppendLine(GetLocalizedLine(10, "Turn Started"));
 	}
 
 	private void TurnEnded()
 	{
-		AppendLine(GetLocalizedLine(11, "Turn Ended"));
+//		AppendLine(GetLocalizedLine(11, "Turn Ended"));
 	}
 
-	private void OnAnyCharacterUsesAction(CharacterController character, CharacterAction action)
+	private void OnAnyCharacterUsesAction(CharacterEntity character, CharacterAction action)
 	{
 		AppendLine(GetLocalizedLine(16, "<CHARACTER> uses action <ACTION>")
 			.Replace("<CHARACTER>", character.GetDisplayName())
 			.Replace("<ACTION>", action.ToString())); // TODO Localization "CharacterAction"
 	}
 
-	private void OnAnyCharacterDamaged(CharacterController character, float amount, object objectFrom)
+	private void OnAnyCharacterDamaged(CharacterEntity character, DamageInfo damageInfo, object objectFrom)
 	{
 		AppendLine(GetLocalizedLine(15, "<CHARACTER> receives <DAMAGE> damage(s)")
 			.Replace("<CHARACTER>", character.GetDisplayName())
-			.Replace("<DAMAGE>", Mathf.CeilToInt(amount).ToString()));
+			.Replace("<DAMAGE>", Mathf.CeilToInt(damageInfo.amount).ToString()));
 	}
 
-	private void OnAnyCharacterHealed(CharacterController character, float amount)
+	private void OnAnyCharacterHealed(CharacterEntity character, float amount)
 	{
-		AppendLine(GetLocalizedLine(16, "<CHARACTER> healed: <AMOUNT>")
-			.Replace("<CHARACTER>", character.GetDisplayName()
-			.Replace("<AMOUNT>", Mathf.CeilToInt(amount).ToString())));
+		AppendLine(GetLocalizedLine(17, "<CHARACTER> healed: <AMOUNT>")
+			.Replace("<CHARACTER>", character.GetDisplayName())
+			.Replace("<AMOUNT>", Mathf.CeilToInt(amount).ToString()));
 	}
 
 	private string GetLocalizedLine(int index, string fallback) =>
-		LanguageSettings.GetSettings(DialogFiles.gamelog).GetLine(index, fallback);
+		LanguageSettings.GetDialogLines(DialogFiles.gamelog).GetLine(index, fallback);
 
 	private void Clear()
 	{

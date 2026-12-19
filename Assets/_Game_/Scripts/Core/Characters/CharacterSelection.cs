@@ -11,17 +11,29 @@ public class CharacterSelection : MonoBehaviour
 	#region Static Selection Methods
 	public static event System.Action selectionChanged;
 	
-	public static CharacterController GetSelectedCharacter() => selectedCharacter;
+	public static CharacterEntity GetSelectedCharacter() => selectedCharacter;
 
-	public static bool TryGetSelectedCharacter(out CharacterController character)
+	public static bool TryGetSelectedCharacter(out CharacterEntity character)
 	{
 		character = GetSelectedCharacter();
 		return character != null;
 	}
 
-	public static bool IsCharacterSelected(CharacterController character) => selectedCharacter == character;
+	public static bool IsCharacterSelected(CharacterEntity character) => selectedCharacter == character;
 
-	public static void SelectCharacter(CharacterController newCharacter)
+	public static void SelectCharacterAt(int index)
+	{
+		var partyChars = CharacterEntity.GetPartyCharacters();
+		if (index < 0 || index >= partyChars.Length)
+		{
+			Debug.LogWarning("SelectCharacterAt invalid index " + index + " / " + partyChars.Length);
+			return;
+		}
+		
+		SelectCharacter(partyChars[index]);
+	}
+
+	public static void SelectCharacter(CharacterEntity newCharacter, bool silent = false)
 	{
 		Debug.Log("SelectCharacter: " + newCharacter);
 
@@ -37,24 +49,25 @@ public class CharacterSelection : MonoBehaviour
 			selectedCharacter.NotifySelected(true);
 		}
 		
-		selectionChanged?.Invoke();
+		if(!silent)
+			selectionChanged?.Invoke();
 	}
 
 	public static void SelectPartyCharacter(int index)
 	{
-		var party = CharacterController.GetPartyCharacters().ToArray();
+		var party = CharacterEntity.GetPartyCharacters().ToArray();
 		if(index >= 0 && index < party.Length) SelectCharacter(party[index]);
 	}
 	
 	public static int GetSelectedPartyCharacterIndex()
 	{
-		return selectedCharacter == null ? -1 : CharacterController.GetPartyCharacters().ToList().IndexOf(selectedCharacter);
+		return selectedCharacter == null ? -1 : CharacterEntity.GetPartyCharacters().ToList().IndexOf(selectedCharacter);
 	}
 
 	public static void SelectFirstCharacter() =>
-		SelectCharacter(CharacterController.GetPartyCharacters().FirstOrDefault());
+		SelectCharacter(CharacterEntity.GetPartyCharacters().FirstOrDefault());
 	
-	public static void SelectNextCharacter()
+	public static void SelectNextCharacter(bool withActions = false, bool checkDead = true)
 	{
 		var startIndex = TryGetSelectedCharacter(out var selected) ? selected.GetPartyIndex() : -1;
 		if (startIndex < 0)
@@ -63,28 +76,34 @@ public class CharacterSelection : MonoBehaviour
 			return;
 		}
 
-		var party = CharacterController.GetPartyCharacters().ToArray();
+		var party = CharacterEntity.GetPartyCharacters().ToArray();
 		var partyCount = party.Length;
 		var newIndex = (startIndex + 1) % partyCount;
 		if(debugMode >0) Debug.Log("SelectNextCharacter " + startIndex + " " + selected + " > " + newIndex);
 		SelectCharacter(party[newIndex]);
-		if (party[newIndex].IsDead() && CharacterController.CountLivingPartyCharacters() > 1)
+		if (checkDead && party[newIndex].IsDead() && CharacterEntity.CountLivingPartyCharacters() > 1)
 		{
 			if(debugMode >0) Debug.Log(party[newIndex] + " is dead, select next");
+			SelectNextCharacter();
+		}
+
+		if (withActions && !party[newIndex].HasActions())
+		{
+			if(debugMode >0) Debug.Log(party[newIndex] + " !HasActions, select next");
 			SelectNextCharacter();
 		}
 	}
 	#endregion
 	
-	private static CharacterController selectedCharacter;
-	private CharacterController _selfCharacter;
+	private static CharacterEntity selectedCharacter;
+	private CharacterEntity _selfCharacter;
 	
 	[Header("Collision")]
 	[SerializeField] private CapsuleCollider capsuleCollider;
 	[SerializeField] private new Rigidbody rigidbody;
 
 	[Header("Circles")] 
-	[ReadOnly][SerializeField] private float defaultScale = 1f;
+	[SerializeField] private float defaultScale = 1f;
 	[SerializeField] private AnimationCurve alphaCurve = new AnimationCurve();
 	[SerializeField] private CircleRenderer selectionCircle;
 	[SerializeField] private CircleRenderer movePointsCircle;
@@ -103,7 +122,7 @@ public class CharacterSelection : MonoBehaviour
 	[ContextMenu("UpdateComponents")]
 	private void UpdateComponents()
 	{
-		if (!_selfCharacter) _selfCharacter = GetComponent<CharacterController>();
+		if (!_selfCharacter) _selfCharacter = GetComponent<CharacterEntity>();
 		if (!_selfCharacter) return;
 		var agent = _selfCharacter.GetAgent();
 		var radius = agent.GetRadius();
@@ -130,7 +149,7 @@ public class CharacterSelection : MonoBehaviour
 
 	private void Awake()
 	{
-		_selfCharacter = GetComponent<CharacterController>();
+		_selfCharacter = GetComponent<CharacterEntity>();
 		if (!_selfCharacter)
 		{
 			Debug.LogWarning(this + " has no CharacterController");
@@ -143,7 +162,7 @@ public class CharacterSelection : MonoBehaviour
 
 	private void LateUpdate()//TODO optim
 	{
-		capsuleCollider.enabled = !_selfCharacter.IsDead() && _selfCharacter.IsCharacterRevealed();
+		capsuleCollider.enabled = _selfCharacter.IsCharacterRevealed();
 		
 		currentColor = ColorSettings.GetCharacterColor(_selfCharacter, true, false);
 		alphaColor = alphaCurve.Evaluate(CharacterSelection.IsCharacterSelected(_selfCharacter) ? 1f : mouseOver ? 0.5f : 0.0f);
@@ -153,9 +172,10 @@ public class CharacterSelection : MonoBehaviour
 			selectionCircle.gameObject.SetActive(!_selfCharacter.IsDead() || _selfCharacter.InParty());
 			selectionCircle.SetColor(currentColor, alphaColor);
 		}
-
+		
 		if (movePointsCircle)
 		{
+			movePointsCircle.enabled = GameTurnManager.Instance.IsTurnBasedMode();
 			movePointsCircle.SetColor(currentColor, alphaColor);
 			movePointsCircle.SetProgress(_selfCharacter.GetMovePointsProgress());
 		}

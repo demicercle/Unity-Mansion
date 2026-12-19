@@ -12,17 +12,19 @@ public class CharacterTrigger : MonoBehaviour
 	
 	[Header("Settings")]
 	[SerializeField] private bool partyOnly = true;
+	[SerializeField] private bool enemyOnly = false;
 	[SerializeField] private bool triggerOnEnter = true;
 	[SerializeField] private bool triggerOnExit = false;
 	[Min(-1)] [SerializeField] private int maxCount = 1;
 	
 	[SerializeField] private UnityEvent triggered;
+	[SerializeField] private string broadcastUp;
 	
 	public event System.Action<CharacterTrigger> onTriggered;
 
-	public CharacterController[] GetCharacters() => characters.ToArray();
+	public CharacterEntity[] GetCharacters() => characters.ToArray();
 
-	public bool HasCharacter(CharacterController character)
+	public bool HasCharacter(CharacterEntity character)
 	{
 		return characters.Contains(character);
 	}
@@ -52,20 +54,16 @@ public class CharacterTrigger : MonoBehaviour
 	private Bounds worldBounds;
 	
 	[Header("Debug")]
-	[ReadOnly][SerializeField] private List<CharacterController> characters = new List<CharacterController>();
+	[ReadOnly][SerializeField] private List<CharacterEntity> characters = new List<CharacterEntity>();
 
-	bool IsCharacterValid(CharacterController character) => !character.IsDead() && (!partyOnly || character.InParty());
-
-	private void OnDrawGizmosSelected()
-	{
-		Utils.GetOrAddComponent<Collider>(gameObject).isTrigger = true;
-	}
+	bool IsCharacterValid(CharacterEntity character) => !character.IsDead() && (!partyOnly || character.InParty()) && (!enemyOnly || character.IsEnemyToPlayer());
 
 	private void TriggerNow()
 	{
 		if (maxCount == 0) return;
 		triggerCount++;
 		onTriggered?.Invoke(this);
+		if(!string.IsNullOrEmpty(broadcastUp))SendMessageUpwards(broadcastUp, SendMessageOptions.DontRequireReceiver);
 		triggered.Invoke();
 		if (triggerCount > maxCount)
 		{
@@ -75,7 +73,7 @@ public class CharacterTrigger : MonoBehaviour
 	
 	private void OnTriggerEnter(Collider other)
 	{
-		if (other.TryGetComponent(out CharacterController character) && IsCharacterValid(character))
+		if (other.TryGetComponent(out CharacterEntity character) && IsCharacterValid(character))
 		{
 			characters.Add(character);
 			if(debugMode>0) Debug.Log(this + " OnTriggerEnter " + character);
@@ -85,7 +83,7 @@ public class CharacterTrigger : MonoBehaviour
 
 	private void OnTriggerExit(Collider other)
 	{
-		if (other.TryGetComponent(out CharacterController character))
+		if (other.TryGetComponent(out CharacterEntity character))
 		{
 			characters.Remove(character);
 			if(debugMode>0) Debug.Log(this + " OnTriggerExit " + character);
@@ -96,6 +94,8 @@ public class CharacterTrigger : MonoBehaviour
 	private void Awake()
 	{
 		collider = GetComponent<Collider>();
+		if (collider is MeshCollider)
+			(collider as MeshCollider).convex = true;
 		collider.isTrigger = true;
 		collider.enabled = false;
 	}
@@ -113,5 +113,11 @@ public class CharacterTrigger : MonoBehaviour
 	private void Start()
 	{
 		collider.enabled = true; // refresh events
+	}
+
+	public void Refresh()
+	{
+		collider.enabled = false;
+		collider.enabled = true;
 	}
 }

@@ -1,608 +1,547 @@
-﻿using UnityEngine;
+﻿using System;
+using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using NUnit.Framework;
+using UnityEngine.UI;
 using EventType = CharacterAnimation.EventType;
 
 public class CharacterRoutines : MonoBehaviour
 {
-	public const float SearchPathTimeout = 6.0f;
-	public const float DefaultWaitSeconds = 1.0f;
-	public const float MinReachDistance = 0.1f;
+	internal const float SearchPathTimeout = 8.0f;
+	internal const float DefaultWaitSeconds = 1.0f;
+	internal const float MinDeltaToMove = 0.01f;
+	internal const float DestructibleRaycastInterval = 0.1f; // throttle du raycast "porte en face" pendant un déplacement
+	internal const float MinGiveDistance = 0.15f;
+	internal const float PatrolSpeedScale = 0.45f;
 	
 	public static int debugMode { get; set; }
 	public static List<CharacterRoutines> activeInstances = new List<CharacterRoutines>();
 	
+	
+	
 	public static bool AnyActiveRoutines() => activeInstances.Count > 0;
 	
-	public static Coroutine DoLookPositionOn(CharacterController character, Vector3 lookPosition)
+	public static CharacterRoutines[]  GetActiveRoutines() => activeInstances.ToArray();
+	
+	public static Coroutine DoLookPositionOn(CharacterEntity character, Vector3 lookPosition)
 	{
 		return character.StartCoroutine(character.Routines.WaitCharacterLookPosition(lookPosition));
 	}
 
-	public System.Action OnStarted;
+	public System.Action onStarted, onStopped;
+
+	private object assignedTarget;
+	
+	public float LastTimeAssignedTarget { get; private set; }
+
+	public bool HasAssignedTarget() => assignedTarget != null;
 	
 	public bool AnyActive()
 	{
 		return activeInstances.Contains(this);
 	}
-	
-	public void AssignAttack(IAttackable target, bool canUseRunAction, bool losCheck)
+
+	public IEnumerator WaitIdle() => fsm.WaitUntilIdleRoutine();
+
+	public static IEnumerator WaitAllIdle()
 	{
-		if(debugMode > 0) Debug.Log(this + " AssignAttack " + target + " canUseRunAction=" + canUseRunAction + " losCheck=" + losCheck);
-		StartNewRoutine(WaitCharacterAttack(target, canUseRunAction, losCheck));
+		while (AnyActiveRoutines()) yield return null;
 	}
-	public void AssignAttackInstant(IAttackable target, bool useAction)
+	
+	public void AssignMoveAndAttack(IAttackable target, bool losCheck, bool useAction)
 	{
-		if(debugMode > 0) Debug.Log(this + " AssignAttackInstant " + target + " usesActions=" + useAction);
-		StartNewRoutine(WaitCharacterPerformAttack(target, useAction));
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = target;
+		if(debugMode > 0) Debug.Log(this + " AssignAttack " + target + " useAction=" + useAction  + " losCheck=" + losCheck + " time=" + LastTimeAssignedTarget);
+		fsm.Assign(new MoveAndAttackCommand(target, losCheck, !_selfCharacter.InParty()));
+	}
+
+	public void AssignShootAt(Vector3 position, bool useAction = true)
+	{
+		if(debugMode > 0) Debug.Log(this + " AssignShootAt " + position);
+		fsm.Assign(new ShootAtCommand(position, useAction));
+	}
+	
+	public void AssignPerformAttack(IAttackable target, bool useAction = true)
+	{
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = target;
+		if(debugMode > 0) Debug.Log(this + " AssignAttackInstant " + target + " useAction=" + useAction);
+		fsm.Assign(new PerformAttackCommand(target, useAction));
 		//OnAssignAction?.Invoke();
 	}
+	
 	public void AssignInteract(PropComponent clickedProp) 
 	{
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = clickedProp;
 		if(debugMode > 0) Debug.Log(this + " AssignInteract " + clickedProp);
-		StartNewRoutine(WaitCharacterInteract(clickedProp));
+		fsm.Assign(new InteractCommand(clickedProp));
 	}
-	public void AssignMoveToDestination(Vector3 navPosition)
+	public void AssignInteractAtWaypoint(PropComponent clickedProp, Waypoint waypoint)
 	{
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = clickedProp;
+		if(debugMode > 0) Debug.Log(this + " AssignInteractAtWaypoint " + clickedProp + " " + waypoint);
+		fsm.Assign(new InteractAtWaypointCommand(clickedProp, waypoint));
+	}
+	public void AssignMoveToDestination(Vector3 navPosition, float reachDistance, bool raycastForDestructible = false)
+	{
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = null;
 		if(debugMode > 0) Debug.Log(this + " AssignMoveToDestination " + navPosition);
-		StartNewRoutine(WaitCharacterMoved(navPosition, 0f));
+		fsm.Assign(new MoveToDestinationCommand(navPosition, reachDistance, raycastForDestructible)); // assign move to destination
 	}
-	public void AssignMoveToWaypoint(Waypoint waypoint, bool canUseRunAction, System.Action onComplete = null)
+	public void AssignMoveToWaypoint(Waypoint waypoint, System.Action onComplete = null)
 	{
-		if(debugMode > 0) Debug.Log(this + " AssignMoveToWaypoint " + waypoint + " canUseRunAction=" + canUseRunAction);
-		StartNewRoutine(WaitMoveCharacterToWaypoint(waypoint, canUseRunAction, onComplete));
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = waypoint;
+		if(debugMode > 0) Debug.Log(this + " AssignMoveToWaypoint " + waypoint );
+		fsm.Assign(new MoveToWaypointCommand(waypoint, onComplete));
 	}
-	public void AssignRunAction()
+	public void AssignUseAction(CharacterAction waitAction)
 	{
-		if(debugMode > 0) Debug.Log(this + " AssignRunAction ");
-		StartNewRoutine(WaitAction(CharacterAction.Run));
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = null;
+		if(debugMode > 0) Debug.Log(this + " AssignWaitAction " + waitAction);
+		fsm.Assign(new UseActionCommand(waitAction));
 	}
 	public void AssignLookPosition(Vector3 lookPosition)
 	{
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = null;
 		if(debugMode > 0) Debug.Log(this + " AssignLookPosition ");
 		if (debugMode > 0) DebugDrawer.Line(_selfCharacter.GetEyesPosition(), lookPosition, Color.magenta, 1.0f);//TODO defaultDrawDuration
-		StartNewRoutine(WaitCharacterLookPosition(lookPosition));
+		fsm.Assign(new LookCommand(lookPosition));
 	}
-	public void AssignTalk(CharacterController npc) // TODO all " Assign " methods should return the coroutine
+	public void AssignTalk(CharacterEntity npc) // TODO all " Assign " methods should return the coroutine
 	{
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = npc;
 		if(debugMode > 0) Debug.Log(this + " AssignTalk " + npc);
-		StartCoroutine(WaitCharacterTalk(npc));
+		fsm.Assign(new TalkCommand(npc));
 	}
-	public void AssignUseItem(ItemData itemToUse, object objectTo)
+	public void AssignUseItemOn(ItemData itemToUse, object objectTo)
 	{
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = objectTo;
 		if(debugMode > 0) Debug.Log(this + " AssignUseItem " + itemToUse + " on " + objectTo);
-		StartCoroutine(WaitCharacterUseItem(itemToUse, objectTo));
+		fsm.Assign(new UseItemOnCommand(itemToUse, objectTo));
 	}
 
+	public void AssignUseItemAt(ItemData itemToUse, Vector3 position)
+	{
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = null;
+		if(debugMode > 0) Debug.Log(this + " AssignUseItem " + itemToUse + " at " + position);
+		fsm.Assign(new UseItemAtCommand(itemToUse, position));
+	}
+
+
+	public void AssignGiveItem(ItemData draggedItem, CharacterEntity partyChar)
+	{
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = partyChar;
+		if(debugMode > 0) Debug.Log(this + " AssignGiveItem " + draggedItem + " " + partyChar);
+		fsm.Assign(new GiveItemCommand(draggedItem, partyChar));
+	}
+	
+	public void AssignDropItem(ItemData draggedItem,  Vector3 worldPosition)
+	{
+		LastTimeAssignedTarget = Time.time;
+		assignedTarget = null;
+		if(debugMode > 0) Debug.Log(this + " AssignDropItem " + draggedItem + " " + worldPosition);
+		fsm.Assign(new DropItemCommand(draggedItem, worldPosition));
+	}
+	
 	// leader assign
 	public void Leader_AssignMoveToDestination(Vector3 navPosition)
 	{
 		if(debugMode > 0) Debug.Log(this + " Leader_AssignMoveToDestination ");
-		foreach (var partyCharacter in CharacterController.GetPartyCharacters())
-		{
-			if (partyCharacter == _selfCharacter)
-			{
-				partyCharacter.Routines.AssignMoveToDestination(navPosition);
-			}
-			else
-			{
-				partyCharacter.Routines.AssignFollows(_selfCharacter);
-			}
-		}
+		_selfCharacter.Routines.AssignMoveToDestination(navPosition, _selfCharacter.GetAgent().GetMinReachDistance(), false);
+		Leader_AssignFollows();
 	}
 	public void Leader_AssignInteract(PropComponent clickedProp)
 	{
 		if(debugMode > 0) Debug.Log(this + " Leader_AssignInteract ");
-		foreach (var partyCharacter in CharacterController.GetPartyCharacters())
-		{
-			if (partyCharacter == _selfCharacter)
-			{
-				partyCharacter.Routines.AssignInteract(clickedProp);
-			}
-			else
-			{
-				partyCharacter.Routines.AssignFollows(_selfCharacter);
-			}
-		}
+		_selfCharacter.Routines.AssignInteract(clickedProp);
+		Leader_AssignFollows();
 	}
-	public void Leader_AssignAttack(IAttackable other, bool canUseRunAction)
+	public void Leader_AssignAttack(IAttackable other)
 	{
 		if(debugMode > 0) Debug.Log(this + " Leader_AssignAttack ");
-		foreach (var partyCharacter in CharacterController.GetPartyCharacters())
-		{
-			if (partyCharacter == _selfCharacter)
-			{
-				partyCharacter.Routines.AssignAttack(other, canUseRunAction, partyCharacter.IsUsingRangeWeapon());
-			}
-			else
-			{
-				partyCharacter.Routines.AssignFollows(_selfCharacter);
-			}
-		}
+		_selfCharacter.Routines.AssignMoveAndAttack(other, true, GameTurnManager.Instance.IsTurnBasedMode());
+		Leader_AssignFollows();
 	}
-	public void Leader_AssignTalk(CharacterController npc)
+	public void Leader_AssignTalk(CharacterEntity npc)
 	{
 		if(debugMode > 0) Debug.Log(this + " Leader_AssignTalk ");
-		foreach (var partyCharacter in CharacterController.GetPartyCharacters())
-		{
-			if (partyCharacter == _selfCharacter)
-			{
-				partyCharacter.Routines.AssignTalk(npc);
-			}
-			else
-			{
-				partyCharacter.Routines.AssignFollows(_selfCharacter);
-			}
-		}
+		_selfCharacter.Routines.AssignTalk(npc);
+		Leader_AssignFollows();
 	}
-	public void AssignFollows(CharacterController leader)
+	
+	private void AssignFollows(CharacterEntity leader)
 	{
 		if(debugMode > 0) Debug.Log(this + " AssignFollows " + leader);
 		StopAllRoutines();
-		
-		var follow = GetComponent<CharacterFollows>();
-		if (!follow) follow = gameObject.AddComponent<CharacterFollows>();
-		follow.SetLeader(leader);
-		follow.enabled = true;
+
+		_selfCharacter.GetAgent().SetFollowLeader(leader);
 	}
 
+	private void Leader_AssignFollows()
+	{
+		var leader = default(CharacterEntity);
+		
+		foreach (var partyCharacter in CharacterEntity.GetPartyCharacters())
+		{
+			if (partyCharacter == _selfCharacter)
+			{
+				leader = partyCharacter;
+				break;
+			}
+		}
+		
+		if (!leader)
+		{
+			Debug.LogWarning(this + " can't Leader_AssignFollows");
+			return;
+		}
+
+		foreach (var partyCharacter in CharacterEntity.GetPartyCharacters().OrderBy(c => Vector3.Distance(leader.GetPosition(), c.GetPosition())))
+		{
+			if (partyCharacter != _selfCharacter)
+			{
+				partyCharacter.Routines.AssignFollows(leader);
+				leader = partyCharacter;
+			}
+		}
+	}
+	
 	public void StopAllRoutines()
 	{
-		if (activeInstances.Contains(this))
-		{
-			StopAllCoroutines();
-			activeInstances.Remove(this);
-		}
+		if (fsm) fsm.StopAll();
 	}
 	
 #region PRIVATE
-	private Coroutine coroutine;
-	private CharacterController _selfCharacter;
 
-	private void Awake()
+	internal void NotifyStarted() => onStarted?.Invoke();
+	internal void NotifyStopped() => onStopped?.Invoke();
+	internal void SetDebugString(string newDebugString) => debugString = newDebugString;
+
+	private CharacterEntity _selfCharacter;
+	private CharacterStateMachine fsm;
+
+	internal CharacterEntity Self => _selfCharacter;
+	internal CharacterStateMachine Fsm => fsm;
+
+	private void OnEnable()
 	{
-		_selfCharacter = GetComponent<CharacterController>();
+		_selfCharacter = GetComponent<CharacterEntity>();
 		if(!_selfCharacter) Debug.LogError(this + " absolutely needs a character!");
+		fsm = GetComponent<CharacterStateMachine>();
+		if(!fsm) fsm = gameObject.AddComponent<CharacterStateMachine>();
 	}
 
-	private void StartNewRoutine(IEnumerator routine)
+	private void OnDisable()
 	{
 		StopAllRoutines();
-		coroutine = StartCoroutine(routine);
-		StartCoroutine(_WaitComplete());
-		OnStarted?.Invoke();
 	}
 	
-	//public Coroutine WaitComplete() => StartCoroutine(_WaitComplete());
-	private IEnumerator _WaitComplete()
+	internal IEnumerator WaitCharacterInteract(PropComponent clickedProp)
 	{
-		if(activeInstances.Contains(this)) Debug.LogError(this + " _WaitComplete activeInstances.Contains(this)");
-		activeInstances.Add(this);
-		
-		while (activeInstances[0] != this) // wait other routines
-			yield return null; 
-		
-		if(debugMode > 0) Debug.Log(this + " routine started " + activeInstances.Count);
-		yield return coroutine;
-		activeInstances.Remove(this);
-		if(debugMode > 0) Debug.Log(" routine ends, next to play: " + activeInstances.FirstOrDefault());
-		debugString = "";
+		var state = new InteractState(clickedProp, null);
+		state.Enter(fsm);
+		return state.Run();
 	}
-	
-	private IEnumerator WaitCharacterInteract(PropComponent clickedProp)
+
+	internal IEnumerator WaitCharacterAttack(IAttackable target, bool losCheck, bool raycastForDestructible)
 	{
-		debugString = "WaitCharacterInteract";
-		if(debugMode > 0) Debug.Log(_selfCharacter + " WaitCharacterInteract " + clickedProp);
-		
-		var agent = _selfCharacter.GetAgent();
-		agent.StopMovement(); // force agent to stop while calculating destination path
-		
-		yield return agent.AssignWaypointDestinationAsync(clickedProp);
+		var state = new MoveAttackState(target, losCheck, raycastForDestructible);
+		state.Enter(fsm);
+		return state.Run();
+	}
 
-		var destination = clickedProp.GetPosition();
-		var reachRadius = clickedProp.GetRadius();
-		var direction = (_selfCharacter.GetPosition() - clickedProp.GetPosition()).normalized;
-		var foundWaypoint = agent.GetBestWaypoint();
-		if (foundWaypoint)
+
+	internal bool LOSCheck(IAttackable target)
+	{
+		if (!_selfCharacter.LOSCheck(target))
 		{
-			if(debugMode > 0) Debug.Log(_selfCharacter + " waypoint found: " + foundWaypoint + ", move to");
-			agent.SetReachDistance(foundWaypoint.radius);
-			destination = foundWaypoint.GetPosition();
-			direction = foundWaypoint.GetDirection();
+			if (debugMode > 0) Debug.Log(_selfCharacter + " los obstructed, try to find better position");
+			_selfCharacter.FloatingText_Cant();
+			return false;
 		}
 
-		var startTime = Time.time;
-		var pathValid = false;
-		do
-		{
-			if (Time.time - startTime > SearchPathTimeout)
-			{
-				Debug.LogWarning(this + " search path to waypoint timeout");
-				yield break;
-			}
-			
-			yield return agent.SearchPathAsync(destination, false);
+		return true;
+	}
 
-			var path = agent.GetCurrentPath();
-			pathValid = path.Length > 1 && NavUtils.NavDistanceRoundY(path.Last(), destination) <= reachRadius + agent.GetRadius();
-			
-		} while (!pathValid);
+	internal IEnumerator WaitCharacterShootAt(Vector3 worldPosition, bool useAction)
+	{
+		var state = new ShootState(worldPosition, useAction);
+		state.Enter(fsm);
+		return state.Run();
+	}
 
-		yield return StartCoroutine(WaitMoveLastPath(destination));
-		
-		if (agent.ReachedDestination(destination))
-		{
-			// waypoint reach
-			if (_selfCharacter.CanInteract())
-			{
-				while (!_selfCharacter.IsFacingDirection(direction))
-				{
-					_selfCharacter.LookDirection(direction, Time.deltaTime);
-					yield return null;
-				}
-		
-				_selfCharacter.UseAction(clickedProp.GetInteractAction(), clickedProp);
-				yield return clickedProp.WaitInteraction(_selfCharacter);
-		
-				clickedProp.InteractedBy(_selfCharacter);
+	internal IEnumerator WaitCharacterPerformAttack(IAttackable target, bool useAction)
+	{
+		var state = new AttackState(target, useAction);
+		state.Enter(fsm);
+		return state.Run();
+	}
 
-				do
-				{
-					yield return null;
-				} while (!clickedProp.AnimFinished());
-			}
-			else
-			{
-				_selfCharacter.FloatingText_Cant();
-			}
-		}
-		else if(debugMode > 0) 
+	internal IEnumerator YieldWeaponSwitch()
+	{
+		if (_selfCharacter.TryGetAnimation(out var anim))
 		{
-			var dist = NavUtils.NavDistanceRoundY(_selfCharacter.GetPosition(), destination);
-			Debug.Log(this + " not at reach: " + dist + " / " + agent.GetMinReachDistance() + " to " + destination);
+			if (!anim.WeaponsSwitched())
+			{
+				if(debugMode > 0) Debug.Log(this + " YieldWeaponSwitch");
+				anim.SwitchWeapons(true);
+
+				yield return anim.WaitSwitchDone(); // étape 3
+			}
 		}
 	}
 	
-	private IEnumerator WaitCharacterAttack(IAttackable target, bool canUseRunAction, bool losCheck)
+	internal IEnumerator ProcessLastShootResults(int atkRoll, IAttackable forceHitTarget = null)
 	{
-		if(debugMode > 0) Debug.Log("WaitCharacterAttackCharacter " + _selfCharacter + " " + target + " canUseRunAction=" + canUseRunAction + " losCheck=" + losCheck);
-
-		if (_selfCharacter.TryGetAnimation(out var characterAnim))
+		if(debugMode > 0) Debug.Log(this + " ProcessLastShootResults atkRoll=" + atkRoll + " forceHitTarget=" + forceHitTarget);
+		
+		var ignoredColliders = new List<Collider>();
+		var weapon = _selfCharacter.GetCurrentWeapon();
+		var shootIndex = 0;
+		var fromPosition = _selfCharacter.GetShootFromPosition();
+		if (_selfCharacter.GetLastShootHits(out var shoots))
 		{
-			if (characterAnim.TrySwitchWeapons(true))
+			foreach (var shootHit in shoots)
 			{
-				do
-				{
-					debugString = "TrySwitchWeapons";
+				if(debugMode > 0) Debug.Log(this + " " + shootIndex + " shootHit=" + shootHit.collider);
+
+				var delay = weapon.GetShootDelay(shootIndex);
+				
+				if (delay > 0) 
+					yield return new WaitForSeconds(delay);
+				else 
 					yield return null;
-				} while (characterAnim.IsSwitchingWeapons);
-				if(debugMode > 0) Debug.Log("weapons switched for attacking");
-			}
-		}
+				
+				shootIndex++;
 
-		var atAttackRange = false;
-		while (!atAttackRange)
-		{
-			yield return null;
-
-			atAttackRange = _selfCharacter.IsAtAttackRange(target);
-			
-			if (atAttackRange && losCheck)
-			{
-				if (!_selfCharacter.LOSCheck(target))
+				if (_selfCharacter.TryGetAnimation(out var anim))
 				{
-					if (debugMode > 0) Debug.Log(_selfCharacter + " los obstructed, try to find better position");
-					_selfCharacter.FloatingText_Cant();
-					yield break;
-				}
-			}
-			
-			if (atAttackRange)
-			{
-				if(debugMode > 0) Debug.Log(_selfCharacter + " atAttackRange of " + target + ", StopAgent");
-				_selfCharacter.StopAgent();
-			}
-			
-			else if (!_selfCharacter.IsMoving())
-			{
-				if (!_selfCharacter.HasMovePoints() && canUseRunAction && _selfCharacter.CanUseAction(CharacterAction.Run))
-				{
-					if (debugMode > 0) Debug.Log(this + " WaitCharacterAttackCharacter use Run Action");
-					yield return StartCoroutine(WaitAction(CharacterAction.Run));
+					foreach (var wp in anim.GetWeaponRenderers())
+					{
+						wp.OnShoot(fromPosition, shootHit.point);
+					}
 				}
 				
-				else if (!_selfCharacter.HasMovePoints())
+				if (shootHit.collider)
 				{
-					if(debugMode > 0) Debug.Log(_selfCharacter + " has no move points to reach target");
-					_selfCharacter.FloatingText_Cant();
-					yield break;
+					if (!weapon.AllowMultipleHit() && ignoredColliders.Contains(shootHit.collider)) 
+						continue; // to prevent hitting twice the same target
+					
+					ignoredColliders.Add(shootHit.collider);
+					
+					if (shootHit.collider.TryGetComponent(out IAttackable target))
+					{
+						ProcessHit(target, atkRoll);
+						
+						if (target == forceHitTarget)
+							forceHitTarget = null;
+						
+						continue;
+					}
 				}
-
-				else
-				{
-					var reachDistance = _selfCharacter.GetAttackRange(target) - MinReachDistance;
-					if(debugMode > 0) Debug.Log(this + " starts moving towards target ; reachDistance=" + reachDistance);
-					yield return StartCoroutine(WaitCharacterMoved(target.GetPosition(), reachDistance));
-				}
+				
+				weapon.TrySpawnDecal(shootHit);
 			}
 		}
 		
-		yield return StartCoroutine(WaitCharacterPerformAttack(target, true));
+		if(forceHitTarget != null)
+			ProcessHit(forceHitTarget, atkRoll);
+
+		yield return new WaitForSeconds(DefaultWaitSeconds);
 	}
 
-	private IEnumerator WaitCharacterPerformAttack(IAttackable target, bool useAction)
+	internal void ProcessHit(IAttackable target, int atkRoll)
 	{
-		debugString = "WaitCharacterPerformAttack";
-		if(debugMode > 0) Debug.Log(this + " WaitCharacterPerformAttack " + target );
+		if (atkRoll < 0f)
+			atkRoll = target is CharacterEntity ? _selfCharacter.RollDice() : DicePool.RollDice();
 		
-		yield return StartCoroutine(WaitCharacterLookPosition(target.GetPosition()));
-
-		if (useAction && !_selfCharacter.HasActions())
+		if (debugMode > 0) Debug.Log(this + " ProcessHit " + " atkRoll=" + atkRoll + " target=" + target);
+		
+		var atkResult = _selfCharacter.TryHit(target, atkRoll);
+		switch (atkResult)
 		{
-			if(debugMode > 0) Debug.Log(this + " cannot attack (no actions)");
-			_selfCharacter.FloatingText_Cant();
-			yield break;
+			case CharacterEntity.AttackResult.Miss:
+				Debug.Log(this + " AttackResult.Miss " + target);
+				//GameCanvas.Instance.FloatingText(_selfCharacter, LanguageSettings.GetSettings(DialogFiles.main).GetLine(10, "miss!"));
+				break;
+			
+			case CharacterEntity.AttackResult.Dodge:
+				Debug.Log(this + " AttackResult.Dodge by " + target);
+				//GameCanvas.Instance.FloatingText(target, LanguageSettings.GetSettings(DialogFiles.main).GetLine(11, "dodge!"));
+				break;
+			
+			case CharacterEntity.AttackResult.Hit:
+				var damageInfo = new DamageInfo()
+				{
+					amount = _selfCharacter.GetLastAttackDamage(atkRoll),
+					isRanged = _selfCharacter.IsUsingRangeWeapon()
+				};
+				Debug.Log(this + " AttackResult.Hit " + target + " " + damageInfo);
+				target.TakeDamage(damageInfo, _selfCharacter);
+				break;
 		}
-		
-		_selfCharacter.AttackAction();
-		if(debugMode > 0) DebugDrawer.Line(_selfCharacter.GetEyesPosition(), target.GetPosition(), Color.red, 2.0f);
-		yield return _selfCharacter.WaitAnimationEvent(_selfCharacter.IsUsingRangeWeapon() ? CharacterAnimation.EventType.Shoot : CharacterAnimation.EventType.Hit);
-		//yield return new WaitForSeconds(character.GetDefaultAttackHitTime());//TODO wait attack duration
-		//TODO DamageInfo, hit check (GD)
-		target.TakeDamage(_selfCharacter.GetLastAttackDamage(), _selfCharacter);
 
-		if(debugMode > 0) Debug.Log("attack ends");
+		if (target is CharacterEntity)
+		{
+			var defender = target as CharacterEntity;
+			
+			if (!defender.IsDead() && defender.TryGetComponent(out CharacterDetection detection))
+			{
+				detection.SetCharacterDetected(_selfCharacter, true); // warn target if attack missed
+			}
+
+			defender.TryRiposte(_selfCharacter);
+		}
 	}
 
-	private IEnumerator WaitCharacterLookPosition(Vector3 pos) => WaitCharacterLookDirection((pos - _selfCharacter.GetPosition()).normalized);
+	internal IEnumerator WaitCharacterLookPosition(Vector3 pos) => WaitCharacterLookDirection(pos - _selfCharacter.GetPosition());
 	
-	private IEnumerator WaitCharacterLookDirection(Vector3 dir)
+	internal IEnumerator WaitCharacterLookDirection(Vector3 dir)
 	{
 		debugString = "WaitCharacterLookDirection";
 		_selfCharacter.StopAgent();
-	
-		while (dir.sqrMagnitude > Consts.MinMagnitude && !_selfCharacter.IsFacingDirection(dir))
-		{
-			_selfCharacter.LookDirection(dir, Time.deltaTime);
-			yield return null;
-		}
-	}
-	
-	private IEnumerator WaitMoveCharacterToWaypoint(Waypoint waypoint, bool canUseRunAction, System.Action onComplete = null)
-	{
-		debugString = "WaitMoveCharacterToWaypoint";
-		if(debugMode > 0) Debug.Log(this + " WaitMoveCharacterToWaypoint " + waypoint + " canUseRunAction=" + canUseRunAction);
-		yield return StartCoroutine(WaitCharacterMoved(waypoint.GetPosition(), waypoint.radius));
-		
-		if (_selfCharacter.WaypointReached(waypoint))
-		{
-			if(!waypoint.ignoreRotation)
-				yield return StartCoroutine(WaitCharacterLookDirection(waypoint.GetDirection()));
-		}
-		else
-		{
-			if (!_selfCharacter.HasMovePoints())
-			{
-				if (canUseRunAction && _selfCharacter.CanUseAction(CharacterAction.Run))
-				{
-					if (debugMode > 0) Debug.Log(this + " WaitMoveCharacterToWaypoint use Run Action");
-					yield return StartCoroutine(WaitAction(CharacterAction.Run));
-					yield return StartCoroutine(WaitMoveCharacterToWaypoint(waypoint, false));//TODO: multiple run actions??
-					yield break;
-				}
-			}
-		}
-		
-		onComplete?.Invoke();
-		
-		//if(debugMode > 0) Debug.Log(this + " did not reach waypoint");
-	}
-
-	private IEnumerator WaitCharacterMoved(Vector3 dest, float reachDistance)
-	{
-		var currentDistance = NavUtils.NavDistanceRoundY(dest,  _selfCharacter.GetPosition());
-		debugString = "WaitCharacterMoved " + reachDistance.ToString("N2");
-		if(debugMode > 0) Debug.Log("WaitCharacterMoved " + _selfCharacter + " " + reachDistance + " currentDistance=" + currentDistance);
-		
-		if (currentDistance <= reachDistance)
-		{
-			if(debugMode > 0) Debug.Log("character already at reachDistance=" + reachDistance+ ", abort");
-			yield break;
-		}
-			
-		var agent = _selfCharacter.GetAgent();
-		agent.StopMovement(); // stop any movement
-		agent.SetReachDistance(reachDistance);
-		
-		yield return agent.SearchPathAsync(dest, false);
-		yield return StartCoroutine(WaitMoveLastPath(dest, reachDistance));
-	}
-
-	private IEnumerator WaitMoveLastPath(Vector3 dest, float forcedReachDistance = 0f)
-	{
-		if (debugMode > 0) Debug.Log(this + " WaitMoveLastPath " + forcedReachDistance); 
-		var agent = _selfCharacter.GetAgent();
-		var path = agent.GetCurrentPath();
-		if(debugMode > 0) Debug.Log(this + " move to last path: " + path.Length);
-		if(debugMode > 0) DebugDrawer.Path(path, false, Color.blue, 1.0f);
-		if (path.Length <= 1)
-		{
-			Debug.LogWarning(_selfCharacter + " path invalid\nfrom " + _selfCharacter.GetPosition() + " points: " + Utils.ArrayStr(path));;
-			if(debugMode > 2) Debug.DebugBreak();
-			yield return null;
-			yield break;
-		}
-
-		var firstPoint = path[1];
-		var dir = (firstPoint - _selfCharacter.GetPosition()).normalized;
-		if (dir.sqrMagnitude < Consts.MinMagnitude)
-		{
-			Debug.LogWarning(this + " invalid direction to firstPoint, abort move");
-			_selfCharacter.StopAgent();
-			yield break;
-		}
 		
 		while (!_selfCharacter.IsFacingDirection(dir))
 		{
 			_selfCharacter.LookDirection(dir, Time.deltaTime);
 			yield return null;
 		}
-		
-//		if(debugMode > 0) Debug.Log(this + " agent.StartMove ");
-		agent.StartMove();
-
-		if (forcedReachDistance > 0)
-			agent.SetReachDistance(forcedReachDistance);
-		
-		var startTime = Time.time;
-		while (!agent.ReachedDestination(dest))
-		{
-			if (forcedReachDistance > 0)
-				agent.SetReachDistance(forcedReachDistance);
-			
-			if (Time.time - startTime > SearchPathTimeout)
-			{
-				Debug.LogWarning(_selfCharacter + " TIMED_OUT!");
-				_selfCharacter.FloatingText_Cant();
-				_selfCharacter.StopAgent();
-				yield break;
-			}
-
-			if (!_selfCharacter.IsMoving())
-			{
-				if(debugMode > 0) Debug.Log(_selfCharacter + " something stopped movement");
-				yield break;
-			}
-			
-			if (!_selfCharacter.HasMovePoints())
-			{
-				if(debugMode > 0) Debug.Log(_selfCharacter + " !HasMovePoints");
-				_selfCharacter.FloatingText_Cant();
-				agent.StopMovement();
-				yield break;
-			}
-
-			var oldPosition = _selfCharacter.GetPosition();
-
-			if(debugMode > 0) DebugDrawer.Path(path, false, Color.cyan);
-			if(debugMode > 0) DebugDrawer.WireArrow(oldPosition, oldPosition + agent.velocity, Vector3.one, Color.cyan, 0f);
-			if(debugMode > 0) DebugDrawer.WireDisc(dest, agent.GetRadius(), Color.cyan, 0f);
-			
-			yield return null;
-
-			var newPosition = _selfCharacter.GetPosition();
-			var deltaPos = (newPosition - oldPosition).magnitude; // TODO: use length squared and recalculate move points
-			if (deltaPos > Consts.MinMagnitude) // character has moved
-			{
-				//agent.DropOnGround(); // to avoid overlapping obstacles
-				startTime = Time.time; // reset timeout
-			}
-			
-			if(debugMode > 2) Debug.Log(this + " moving " + deltaPos);
-			
-			if(GameTurnManager.Instance.IsTurnBasedMode())
-				_selfCharacter.ConsumeMovePoints(deltaPos, true);
-		}
-		
-		if(debugMode > 0) Debug.Log(this + " reached destination! " + NavUtils.NavDistanceRoundY(dest, _selfCharacter.GetPosition()));
-		agent.StopMovement();
 	}
 	
-	private IEnumerator WaitAction(CharacterAction action)
+	internal IEnumerator WaitMoveCharacterToWaypoint(Waypoint waypoint, System.Action onComplete = null)
+	{
+		var state = new MoveToWaypointState(waypoint, onComplete);
+		state.Enter(fsm);
+		return state.Run();
+	}
+
+	internal IEnumerator WaitCharacterRaycastForDestructible()
+	{
+		var agent = _selfCharacter.GetAgent();
+		
+		if (_selfCharacter.RaycastForDestructible(out var destructible))
+		{
+			if (debugMode > 0) Debug.Log(this + " WaitCharacterMovedToTarget RaycastForDestructible " + destructible);
+			
+			agent.StopMovement();
+
+			if (_selfCharacter.HasActions())
+			{
+				if (_selfCharacter.CanOpenDoors() && destructible.TryGetComponent(out PropComponent propDoor) && propDoor.IsDoor())
+				{
+					yield return StartCoroutine(WaitCharacterInteract(propDoor));
+				}
+				else
+				{
+					yield return StartCoroutine(WaitCharacterPerformAttack(destructible, true));
+				}
+			}
+			else
+			{
+				_selfCharacter.FloatingText_Cant();
+				yield return new WaitForSeconds(DefaultWaitSeconds);
+			}
+		}
+	}
+
+	internal IEnumerator WaitCharacterMoved(Vector3 dest, float reachDistance, bool raycastForDestructible, bool losCheck, IAttackable target = null)
+	{
+		var state = new MoveState(dest, reachDistance, raycastForDestructible, losCheck, target);
+		state.Enter(fsm);
+		return state.Run();
+	}
+	
+	internal IEnumerator WaitCharacterMovedToTarget(object target, float reachDistance, bool raycastForDestructible)
+	{
+		var state = new MoveToTargetState(target, reachDistance, raycastForDestructible);
+		state.Enter(fsm);
+		return state.Run();
+	}
+	
+	internal IEnumerator WaitAction(CharacterAction action)
 	{
 		debugString = "WaitAction " + action;
 		if(debugMode > 0) Debug.Log(">> WaitAction: " + this + " " + action);
-		yield return new WaitForSeconds(DefaultWaitSeconds);
-		_selfCharacter.UseAction(action);
-		_selfCharacter.FloatingText(action.ToString());
+		yield return new WaitForSeconds(DefaultWaitSeconds*0.25f);
+		_selfCharacter.UseAction(action, true, null);
+		yield return new WaitForSeconds(DefaultWaitSeconds*0.75f);
 	}
 
-	private IEnumerator WaitCharacterTalk(CharacterController npc)
+	internal IEnumerator WaitCharacterTalk(CharacterEntity npc)
 	{
-		debugString = "WaitCharacterTalk " + npc;
-		if(debugMode > 0) Debug.Log(">> WaitCharacterTalk: " + this + " " + npc);
-
-		var talkDistance = npc.GetRadius() + _selfCharacter.GetRadius() + MinReachDistance;
-		yield return StartCoroutine(WaitCharacterMoved(npc.GetPosition(),talkDistance+ MinReachDistance));
-
-		if (!_selfCharacter.GetAgent().ReachedDestination())
-		{
-			Debug.LogWarning(this + " talk distance not reached, abort");
-			yield break;
-		}
-
-		while (!_selfCharacter.IsFacingPosition(npc.GetPosition()))
-		{
-			_selfCharacter.LookWorldPosition(npc.GetPosition(), Time.deltaTime);
-			yield return null;
-		}
-
-		while (!npc.IsFacingPosition(_selfCharacter.GetPosition()))
-		{
-			npc.LookWorldPosition(_selfCharacter.GetPosition(), Time.deltaTime);
-			yield return null;
-		}
-
-		if(debugMode > 0) Debug.Log(this + " Use Talk action");
-		_selfCharacter.UseAction(CharacterAction.Talk, npc);
+		var state = new TalkState(npc);
+		state.Enter(fsm);
+		return state.Run();
 	}
 
-	private IEnumerator WaitCharacterUseItem( ItemData itemToUse,object objectTo)
+	internal IEnumerator WaitCharacterUseItemOn( ItemData itemToUse, object objectTo)
 	{
-		var useRange = itemToUse.GetUseRange();
-		if (objectTo is CharacterController)
-		{
-			var otherCharacter = objectTo as CharacterController;
-			if (useRange > 0 && NavUtils.NavDistanceRoundY(_selfCharacter.GetPosition(), otherCharacter.GetPosition()) >
-			    useRange)
-			{
-				if(debugMode > 0) Debug.Log(this + " WaitCharacterUseItem WaitCharacterMoved");
-				yield return StartCoroutine(WaitCharacterMoved(otherCharacter.GetPosition(), useRange));
-			}
+		var state = new UseItemState(itemToUse, objectTo);
+		state.Enter(fsm);
+		return state.Run();
+	}
 
-			if (useRange <= 0 ||
-			    NavUtils.NavDistanceRoundY(_selfCharacter.GetPosition(), otherCharacter.GetPosition()) <= useRange)
-			{
-				if (debugMode > 0) Debug.Log(this + " WaitCharacterUseItem at useRange");
-				while (otherCharacter != _selfCharacter && !_selfCharacter.IsFacingPosition(otherCharacter.GetPosition()))
-				{
-					_selfCharacter.LookWorldPosition(otherCharacter.GetPosition(), Time.deltaTime);
-					yield return null;
-				}
-				
-				if (!_selfCharacter.TryGetComponent(out Inventory inventory))
-				{
-					Debug.LogWarning(_selfCharacter + " has no inventory");
-					yield break;
-				}
-				
-				_selfCharacter.UseAction(CharacterAction.UseItem, otherCharacter);
-				
-				if (_selfCharacter.TryGetAnimation(out CharacterAnimation anim))
-				{
-					yield return anim.WaitEvent(EventType.Hit);
-				}
+	internal IEnumerator WaitCharacterUseItemAt(ItemData itemToUse, Vector3 position)
+	{
+		var state = new UseItemState(itemToUse, position);
+		state.Enter(fsm);
+		return state.Run();
+	}
 
-				if (!inventory.TryRemoveItem(itemToUse))
-				{
-					Debug.LogWarning("item cannot be removed from inventory");
-					yield break;
-				}
-				
-				itemToUse.UseOn(otherCharacter.gameObject);
-				inventory.NotifyUsed(itemToUse, otherCharacter);
-			}
-		}
+	internal IEnumerator WaitCharacterGiveItem(ItemData draggedItem, CharacterEntity partyChar)
+	{
+		var state = new GiveItemState(draggedItem, partyChar);
+		state.Enter(fsm);
+		return state.Run();
+	}
+	
+	internal IEnumerator WaitCharacterDropItem(ItemData draggedItem, Vector3 worldPosition)
+	{
+		var state = new DropItemState(draggedItem, worldPosition);
+		state.Enter(fsm);
+		return state.Run();
+	}
+	
+	internal IEnumerator WaitForNavigation()
+	{
+		do yield return null;
+		while (NavmeshRebuilder.IsNavigationDirty());
 	}
 	#endregion
-	
+
+	internal float debugTimeout = 0;
 	private string debugString = "";
 	private void OnGUI()
 	{
 		if (debugMode > 0)
 		{
-			Utils.DrawWorldGUI(transform.position, activeInstances.IndexOf(this).ToString() + "\n" + Utils.SplitCamelCase(debugString));
+			Utils.DrawWorldGUI(transform.position, activeInstances.IndexOf(this).ToString() + "\n" + Utils.SplitCamelCase(debugString) + "\n" + debugTimeout.ToString("N2"));
 		}
+	}
+
+	public void AssignReloadWeapon(WeaponData weapon, ItemData ammoItem)
+	{
+		if(debugMode > 0) Debug.Log(this + " AssignReloadWeapon " + weapon + " ammo=" + ammoItem);
+		fsm.Assign(new ReloadCommand(weapon, ammoItem));
+	}
+
+	internal IEnumerator WaitCharacterReloadWeapon(WeaponData weapon, ItemData ammoItem)
+	{
+		var state = new ReloadState(weapon, ammoItem);
+		state.Enter(fsm);
+		return state.Run();
 	}
 }

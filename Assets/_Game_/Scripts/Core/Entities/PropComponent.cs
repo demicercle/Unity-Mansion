@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Pathfinding;//TODO
@@ -7,21 +8,32 @@ using UnityEngine.Events;
 
 public class PropComponent : MonoBehaviour
 {
+	private static List<PropComponent> allInstances = new List<PropComponent>();
+	public static PropComponent[] GetSavedInstances() => allInstances.Where(p => p.saveProp).ToArray();
+	
+	public static int debugMode { get; set; }
+	
 	public System.Action onInteracted;
-	public System.Action<CharacterController> onInteractedBy;
+	public System.Action<CharacterEntity> onInteractedBy;
+
+	public string GetName() => name;
+	public bool IsName(string n) => name == n;
 	
 	[Header("Interaction")]
 	[SerializeField] private CursorType cursorType = CursorType.OpenDoor;
 	[SerializeField] private CharacterAction consumeAction = CharacterAction.Interact;
+	[SerializeField] private bool saveProp = false;
 	
 	[Header("Trigger")]
 	[SerializeField] private bool onlyOnce;
-	[SerializeField] private bool rebuildNavigation;  // TODO component NavMeshRebuilder
+	[SerializeField] private bool disableTurnBased;
+	[SerializeField] private bool rebuildNavigation; // prop qui modifie le navmesh à l'interaction (les portes le font de toute façon via IsDoor())
 	[Min(0f)][SerializeField] private float autoTriggerDelay;
 	[SerializeField] private string animatorTrigger;
 	[SerializeField] private float triggerDelay = 0.0f; // TODO use anim events
 	[SerializeField] private float animDuration = 1.0f;
 	[SerializeField] private CharacterAnimation.EventType animationEvent = default;
+	[SerializeField] private PropComponent linkedProp;
 	
 	[Header("Unity Events")]
 	[SerializeField] private UnityEvent _interacted;
@@ -35,32 +47,90 @@ public class PropComponent : MonoBehaviour
 		return Mathf.Max(worldBounds.size.x, worldBounds.size.y, worldBounds.size.z) / 2f;
 	}
 
+	public bool IsDoor() => CompareTag(Tags.TagDoor);
+
+	public bool AllowTurnBase() => !disableTurnBased;
+	
 	public bool AnimFinished() => animFinished;
 	
 	public CursorType GetCursorType() => cursorType;
 
 	public Vector3 GetPosition() => transform.position;
 
-	public void InteractedBy(CharacterController characterInstigator)
+	public int GetInteractionCount() => interactionCount;
+
+	public bool IsOpened() => interactionCount % 2 != 0;
+	
+	public void SetInteractionCount(int newCount)
 	{
-		Debug.Log(this + " InteractedBy " + characterInstigator + " " + interactionCount);
-		interactionCount++;
+		if(debugMode > 0) Debug.Log(this + " SetInteractionCount " + newCount);
 		
+		while (interactionCount < newCount)
+		{
+			interactionCount++;
+		
+			TriggerAnimators(true);
+		
+			animFinished = false;
+			Invoke("OnAnimFinished", Mathf.Max(animDuration, 0.1f));
+		
+			onInteracted?.Invoke();
+			_interacted?.Invoke(); //TODO in Unity
+		}
+			
+		if(interactionCount > 0 && TryGetComponent(out Inventory inventory) && inventory.DestroyIfEmpty())
+			inventory.ClearInventory(true);
+		
+		if (onlyOnce && interactionCount > 0)
+		{
+			SetDisabled(true);
+		}
+	}
+
+	private void TriggerAnimators(bool setTrigger)
+	{
 		if (!string.IsNullOrEmpty(animatorTrigger))
 		{
 			foreach (var animator in GetComponents<Animator>().Concat(GetComponentsInChildren<Animator>())) //todo private
 			{
-				Debug.Log(this + " SetTrigger " + animatorTrigger + " on " + animator);
-				animator.SetTrigger(animatorTrigger);
+				if (setTrigger)
+				{
+					if(debugMode > 0) Debug.Log(this + " SetTrigger " + animatorTrigger + " on " + animator);
+					animator.SetTrigger(animatorTrigger);
+				}
+				else
+				{
+					if(debugMode > 0) Debug.Log(this + " ResetTrigger " + animatorTrigger + " on " + animator);
+					animator.ResetTrigger(animatorTrigger);
+				}
 			}
 		}
+	}
+
+	public void InteractedBy(CharacterEntity characterInstigator)
+	{
+		if(debugMode > 0) Debug.Log(this + " InteractedBy " + characterInstigator + " " + interactionCount);
+		interactionCount++;
+		
+		TriggerAnimators(true);
 		
 		animFinished = false;
 		Invoke("OnAnimFinished", Mathf.Max(animDuration, 0.1f));
 
 		if (TryGetComponent(out Inventory selfInventory) && characterInstigator.TryGetComponent(out Inventory otherInventory))
 		{
-			selfInventory.TransfertTo(otherInventory);
+			if (!selfInventory.TransfertTo(otherInventory)) // pickup item
+			{
+				characterInstigator.FloatingText(LanguageSettings.Main.Full);
+			}
+		}
+
+		if (TryGetComponent(out LevelTransition levelTransition))
+		{
+			if (!levelTransition.TryTravel()) // travel
+			{
+				characterInstigator.FloatingText_Cant();
+			}
 		}
 		
 		onInteracted?.Invoke();
@@ -72,8 +142,8 @@ public class PropComponent : MonoBehaviour
 			SetDisabled(true);
 		}
 		
-		if(rebuildNavigation) 
-			NavmeshRebuilder.RebuildNavigationOn(gameObject);
+		if (IsDoor() || rebuildNavigation)
+			NavmeshRebuilder.SetNavigationDirty(); // ouverture/casse : le passage redevient walkable au prochain rescan
 	}
 	
 	public CharacterAction GetInteractAction() => consumeAction;
@@ -82,7 +152,7 @@ public class PropComponent : MonoBehaviour
 	
 	public float GetAnimDuration() => animDuration; // todo: read the animation itself using events etc
 
-	public Coroutine WaitInteraction(CharacterController characterInstigator) => StartCoroutine(DoWaitInteractionEvent(characterInstigator));
+	public Coroutine WaitInteraction(CharacterEntity characterInstigator) => StartCoroutine(DoWaitInteractionEvent(characterInstigator));
 	
 	#region PRIVATE
 	private bool animFinished;
@@ -96,8 +166,8 @@ public class PropComponent : MonoBehaviour
 		
 		animFinished = true;
 
-		if(rebuildNavigation) 
-			NavmeshRebuilder.RebuildNavigationOn(gameObject);
+		if (IsDoor() || rebuildNavigation)
+			NavmeshRebuilder.SetNavigationDirty(); // ouverture/casse : le passage redevient walkable au prochain rescan
 	}
 	
 	private void SetDisabled(bool value)
@@ -116,12 +186,25 @@ public class PropComponent : MonoBehaviour
 	{
 		defaultLayer = gameObject.layer;
 		selfCollider = GetComponent<Collider>();
+		allInstances.Add(this);
+		
+		foreach (var wp in GetComponentsInChildren<Waypoint>())
+			wp.ignoreNavigation = true;
+
+		if (linkedProp) linkedProp.onInteractedBy += InteractedBy;
 	}
-	
+
+	private void OnDestroy()
+	{
+		allInstances.Remove(this);
+		
+		if (linkedProp) linkedProp.onInteractedBy -= InteractedBy;
+	}
+
 	private IEnumerator Start()
 	{
-		if(rebuildNavigation) 
-			NavmeshRebuilder.RebuildNavigationOn(gameObject);
+		if (IsDoor() || rebuildNavigation)
+			NavmeshRebuilder.SetNavigationDirty(); // ouverture/casse : le passage redevient walkable au prochain rescan
 
 		if (autoTriggerDelay > 0f)
 		{
@@ -130,9 +213,9 @@ public class PropComponent : MonoBehaviour
 		}
 	}
 
-	private IEnumerator DoWaitInteractionEvent(CharacterController characterInstigator)
+	private IEnumerator DoWaitInteractionEvent(CharacterEntity characterInstigator)
 	{
-		Debug.Log(this + " DoWaitInteractionEvent " + animationEvent + " instigator=" + characterInstigator);
+		if(debugMode > 0) Debug.Log(this + " DoWaitInteractionEvent " + animationEvent + " instigator=" + characterInstigator);
 		
 		if (animationEvent != default)
 		{
@@ -146,7 +229,7 @@ public class PropComponent : MonoBehaviour
 			}
 		}
 
-		Debug.Log("yield " + triggerDelay);
+		if(debugMode > 0) Debug.Log("yield " + triggerDelay);
 		yield return new WaitForSeconds(triggerDelay);
 	}
 	#endregion
@@ -154,6 +237,7 @@ public class PropComponent : MonoBehaviour
 	#if UNITY_EDITOR
 	public void DrawGizmoBox() // public used by RoomTrigger
 	{
+		if (Application.isPlaying) return;
 		var boxCollider = GetComponent<BoxCollider>();
 		if (boxCollider != null)
 		{
@@ -164,7 +248,7 @@ public class PropComponent : MonoBehaviour
 	}
 	
 	[ContextMenu("Update Obstacle")]
-	private void UpdateObstacle()
+	private void UpdateObstacleEditor()
 	{
 		var points = new List<Vector3>();
 		var boxCollider = GetComponent<BoxCollider>();

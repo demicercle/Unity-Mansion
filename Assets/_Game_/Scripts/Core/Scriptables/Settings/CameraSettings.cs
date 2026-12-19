@@ -37,6 +37,7 @@ public class CameraSettings : ScriptableObject/*, IDebugGUI*/
 	public Vector2 rotationSpeed = new Vector2(3.0f, 6.0f);
 	public Vector2 orbitSpeed = new Vector2(3.0f, 6.0f);
 	public Vector2 orbitMaxSpeed = new Vector2(-1.0f, -1.0f);
+	public float orbitInertia = 6.0f;
 
 	//private bool setDirtyEditor;
 	/*public void OnDebugGUI()
@@ -67,7 +68,7 @@ public class CameraSettingsEditor : UnityEditor.Editor
 	{
 		if (cameraSettings.editorUpdate)
 		{
-			if (!cameraPivot) cameraPivot = FindObjectsByType<CameraPivot>(default).FirstOrDefault();
+			if (!cameraPivot) cameraPivot = FindObjectsByType<CameraPivot>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).FirstOrDefault();
 			if (!cameraPivot)
 			{
 				GUILayout.Label("no camera found", UnityEditor.EditorStyles.boldLabel);

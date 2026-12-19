@@ -1,70 +1,77 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
-using UnityEngine.TextCore.Text;
 
 public class CharacterDetection : MonoBehaviour
 {
 	public static int debugMode { get; set; }
+	public static bool forceNoDetection { get; set; }
 
-	public static event System.Action<CharacterController, CharacterController, bool> onAnyCharacterDetectionChanged;
+	public static event System.Action<CharacterEntity, CharacterEntity, bool> onAnyCharacterDetectionChanged;
 	
-	public System.Action<CharacterController> onCharacterDetected;
-	public System.Action<CharacterController> onCharacterLost;
+	public System.Action<CharacterEntity> onCharacterDetected;
+	public System.Action<CharacterEntity> onCharacterLost;
+
+	public System.Action<float> onAwarenessChanged;
 	
+	[SerializeField] [Min(0f)] private float awarenessScaleUp = 1.0f;
+	[SerializeField] [Min(0f)] private float awarenessScaleDown = 1.0f;
+	[SerializeField] [Min(0f)] private float awarenessHoldUpTime = 1.0f; 
 	[SerializeField][Range(0f, 16f)] private float hearingDistance = 3.0f;
 	[SerializeField][Range(0f, 32f)] private float seeingDistance = 3.0f;
 	[SerializeField][Range(0f, 360f)] private float maxAngle = 30f;
-	[SerializeField] private LayerMask obstructionLayers;
+	[SerializeField] private AnimationCurve distanceCurve = AnimationCurve.Linear(0f, 1f, 1f, 1f);
 	[SerializeField] private bool setDetectedOnDamaged = true;
-	[SerializeField] private bool lookAtDamageInstigator = true;
-	[SerializeField] private bool warnOthersInRoom = true;
+	[SerializeField] private bool lookAtDetected = true;
 	[SerializeField] private bool drawGizmos;
-	[SerializeField] [Min(0f)] private float looseTargetDistance;
+
+	private float lastTimeAwarenessUp;
+	private float lastTimeDetected;
+	public float GetLastTimeDetectedInterval() => currentTime - lastTimeDetected;
+	private float currentTime => Time.realtimeSinceStartup;
 	
-	public bool IsCharacterDetected(CharacterController other) => other && detectedCharacters.Contains(other);
+	public bool IsCharacterDetected(CharacterEntity other) => other && detectedCharacters.ContainsKey(other);
+
+	public float GetMaxSeeingDistance() => Mathf.Max(hearingDistance, seeingDistance);
+	public CharacterEntity[] GetDetectedCharacters() => detectedCharacters.Keys.ToArray();
 	
-	public CharacterController[] GetDetectedCharacters() => detectedCharacters.ToArray();
-	
-	public void SetDetected(CharacterController otherCharacter, bool value)
+	public void SetCharacterDetected(CharacterEntity otherCharacter, bool value)
 	{
+		if (!otherCharacter)
+		{
+			Debug.LogWarning(this + " SetCharacterDetected no other character!");
+			return;
+		}
+
+		
 		if (value)
 		{
-			if (!detectedCharacters.Contains(otherCharacter))
+			if (!detectedCharacters.ContainsKey(otherCharacter))
 			{
-				if(debugMode > 0) Debug.Log(this + " detects " + otherCharacter);
-				detectedCharacters.Add(otherCharacter);
+				awarenessMap.Remove(otherCharacter);
+				awarenessMap.Add(otherCharacter, 1.0f);
+				NotifyAwarenessChanged();
 				
-				if (selfCharacter.IsEnemyTo(otherCharacter) && warnOthersInRoom)
-				{
-					if (RoomTrigger.TryGetRoom(selfCharacter, out var selfRoom))
-					{
-						var others = selfRoom.GetCharacters();
-						foreach (var other in others)
-						{
-							if (other == selfCharacter) continue;
-							if (other.GetCurrentFaction() == selfCharacter.GetCurrentFaction() 
-							    && !other.IsDead()
-							    && !other.HasDetectedOther(selfCharacter))
-							{
-								if (other.TryGetComponent(out CharacterDetection otherDetection))
-								{
-									if(debugMode > 0) Debug.Log(this + " warnOthersInRoom " + otherDetection + " SetDetected " + otherCharacter);
-									otherDetection.SetDetected(otherCharacter, true);
-								}
-							}
-						}
-					}
-				}
+				if(debugMode > 0) Debug.Log(this + " detects " + otherCharacter);
+				detectedCharacters.Add(otherCharacter, currentTime);
+				lastTimeDetected = currentTime;
 				
 				onCharacterDetected?.Invoke(otherCharacter);
 				onAnyCharacterDetectionChanged?.Invoke(selfCharacter, otherCharacter, true);
+		
+				if (lookAtDetected && !selfCharacter.InParty())
+					CharacterRoutines.DoLookPositionOn(selfCharacter, otherCharacter.GetPosition());
 			}
 		}
 		else
 		{
-			if (detectedCharacters.Contains(otherCharacter))
+			if (detectedCharacters.ContainsKey(otherCharacter))
 			{
+				awarenessMap.Remove(otherCharacter);
+				NotifyAwarenessChanged();
+				
 				if(debugMode > 0) Debug.Log(this + " looses " + otherCharacter);
 				detectedCharacters.Remove(otherCharacter);
 				onCharacterLost?.Invoke(otherCharacter);
@@ -75,126 +82,171 @@ public class CharacterDetection : MonoBehaviour
 
 	public void ClearAll() => detectedCharacters.Clear();
 
-	private List<CharacterController> detectedCharacters = new List<CharacterController>();
-	private CharacterController selfCharacter;
+	public float GetAwarenessValueMax() => awarenessMap.Values.OrderBy(v => v).LastOrDefault();
+
+	private Dictionary<CharacterEntity, float> detectedCharacters =  new Dictionary<CharacterEntity, float>(); // last time detected
+	private Dictionary<CharacterEntity, float> awarenessMap = new Dictionary<CharacterEntity, float>();
+	private CharacterEntity selfCharacter;
 	private string debugString;
+
+	private void AddAwareness(CharacterEntity anyCharacter, float value)
+	{
+		if (value == 0f)
+			return;
+		
+		if (!awarenessMap.TryAdd(anyCharacter, value))
+		{
+			awarenessMap[anyCharacter] += value;
+		}
+
+		if (awarenessMap[anyCharacter] >= 1f)
+		{
+			SetCharacterDetected(anyCharacter, true);
+		}
+		else if (awarenessMap[anyCharacter] <= 0f)
+		{
+			awarenessMap.Remove(anyCharacter);
+		}
+		
+		NotifyAwarenessChanged();
+	}
+
+	private void NotifyAwarenessChanged() => onAwarenessChanged?.Invoke(awarenessMap.Values.OrderBy(v => v).LastOrDefault());
 	
 	private void Awake()
 	{
-		selfCharacter = GetComponent<CharacterController>();
+		selfCharacter = GetComponent<CharacterEntity>();
 		if (!selfCharacter)
 		{
 			Debug.LogWarning(this + " has no character controller!");
 			enabled = false;
+			return;
 		}
+
+		selfCharacter.onDead += OnCharacterDead;
+		selfCharacter.onRevive += OnCharacterRevive;
+	}
+
+	private void OnDestroy()
+	{
+		if (!selfCharacter) return;
+		selfCharacter.onDead -= OnCharacterDead;
+		selfCharacter.onRevive -= OnCharacterRevive;
 	}
 
 	private void OnEnable()
 	{
-		CharacterController.onAnyCharacterMoved += OnAnyCharacterMoved;
-		CharacterController.onAnyCharacterUsesAction += OnAnyCharacterUsesAction;
-		GameTurnManager.Instance.onTurnStarted += OnTurnStarted;
-		GameTurnManager.Instance.onTurnEnded += OnTurnEnded;
 		selfCharacter.onDamagedBy += OnDamagedBy;
+		StartCoroutine("UpdateDetection");
 	}
 
 	private void OnDisable()
 	{
 		if (!selfCharacter) return;
-		
-		CharacterController.onAnyCharacterMoved -= OnAnyCharacterMoved;
-		CharacterController.onAnyCharacterUsesAction -= OnAnyCharacterUsesAction;
-		GameTurnManager.Instance.onTurnStarted -= OnTurnStarted;
-		GameTurnManager.Instance.onTurnEnded -= OnTurnEnded;
+		StopCoroutine("UpdateDetection");
 		selfCharacter.onDamagedBy -= OnDamagedBy;
 	}
 
-	private void OnTurnStarted()  => OnAnyCharacterMoved(selfCharacter);
-	
-	private void OnTurnEnded()  => OnAnyCharacterMoved(selfCharacter);
-
-	private void OnDamagedBy(CharacterController other, float amount)
+	private void Start()
 	{
+		NotifyAwarenessChanged();
+	}
+
+	private void OnCharacterDead()
+	{
+		ClearAll();
+		enabled = false;
+	}
+
+	private void OnCharacterRevive()
+	{
+		enabled = true;
+	}
+	
+	private void OnDamagedBy(CharacterEntity other, float amount)
+	{
+		if(debugMode > 1) Debug.Log(this + " OnDamagedBy " + other);
+		
 		if (setDetectedOnDamaged)
-			SetDetected(other, true);
-		
-		if (lookAtDamageInstigator)
-			CharacterRoutines.DoLookPositionOn(selfCharacter, other.GetPosition());
+			SetCharacterDetected(other, true);
 	}
 
-	private void OnAnyCharacterUsesAction(CharacterController anyCharacter, CharacterAction _) =>
-		OnAnyCharacterMoved(anyCharacter);
+	private IEnumerator UpdateDetection()
+	{
+		while (true)
+		{
+			yield return null;
+			
+			if (GameTurnManager.Instance.IsLoading())
+				continue;
+
+			if (selfCharacter.InParty() || !selfCharacter.IsCharacterRevealed() || selfCharacter.IsDead())
+				continue;
+
+			var deltaTime = Time.deltaTime;
+			foreach (var anyCharacter in CharacterEntity.AllCharacters)
+			{
+				if (anyCharacter == selfCharacter) continue;
+				if (anyCharacter.IsDead()) continue; // ignore deads
+				if (selfCharacter.IsAllyTo(anyCharacter)) continue; // ignore allies
+				if (IsCharacterDetected(anyCharacter)) continue;
+
+				if (debugMode > 1) Debug.Log(this + " UpdateDetection " + anyCharacter);
+				
+				var selfPosition = selfCharacter.GetPosition();
+				var otherPosition = anyCharacter.GetPosition();
+				var distance = Vector3.Distance(selfPosition, otherPosition);
+				var maxDistance = Mathf.Max(hearingDistance, seeingDistance);
+				if (distance >= maxDistance) continue;
+				
+				if (IsCharacterVisible(anyCharacter, distance))
+				{
+					lastTimeAwarenessUp = Time.time;
+
+					var scale = distanceCurve.Evaluate(distance / maxDistance)
+					            * anyCharacter.GetStealth();
+					
+					AddAwareness(anyCharacter, scale * awarenessScaleUp * deltaTime);
+				}
+				else if (Time.time - lastTimeAwarenessUp > awarenessHoldUpTime)
+				{
+					AddAwareness(anyCharacter, -awarenessScaleDown * deltaTime);
+				}
+				
+				yield return null;
+			}
+		}
+	}
 	
-	private void OnAnyCharacterMoved(CharacterController anyCharacter)
+	private bool IsCharacterVisible(CharacterEntity otherCharacter, float distance)
 	{
-		if (anyCharacter.IsDead()) 
-			return;
-		
-		if (!selfCharacter.IsCharacterRevealed() || !anyCharacter.IsCharacterRevealed())  // ignore not revealed characters
-			return; 
-		
-		if (anyCharacter == selfCharacter)
-		{
-			foreach (var otherCharacter in CharacterController.AllCharacters)
-			{
-				if (otherCharacter == selfCharacter) continue;
-				OnAnyCharacterMoved(otherCharacter);
-			}
-		}
-		else
-		{
-			if (!detectedCharacters.Contains(anyCharacter))
-			{
-				if (IsCharacterVisible(anyCharacter))
-				{
-					SetDetected(anyCharacter, true);
-				}
-			}
-			else
-			{
-				if (looseTargetDistance > 0 && Vector3.Distance(selfCharacter.GetPosition(), anyCharacter.GetPosition()) > looseTargetDistance)
-				{
-					SetDetected(anyCharacter, false);
-				}
-			}
-		}
-	}
-
-	private bool IsCharacterVisible(CharacterController otherCharacter)
-	{
-		if (selfCharacter.IsPlayer() && otherCharacter.IsPlayer())  // party characters will always detect each other
+		if (selfCharacter.InParty() && otherCharacter.InParty())  // party characters will always detect each other
 			return true;
+		
+		if (forceNoDetection)
+			return false;
 		
 		if (!selfCharacter.IsCharacterRevealed() || !otherCharacter.IsCharacterRevealed()) // ignore not revealed characters
 			return false;
 		
-		var selfPosition = selfCharacter.GetPosition();
-		var otherPosition = otherCharacter.GetPosition();
+		if(debugMode > 1) Debug.Log(this + " IsCharacterVisible " + otherCharacter);
 		
-		var distance = Vector3.Distance(selfPosition, otherPosition);
-		
-		if (selfCharacter.IsPlayer())
+		if (selfCharacter.InParty())
 		{
 			return distance <= Mathf.Max(seeingDistance, hearingDistance)
 			       && otherCharacter.IsCharacterRevealed(); // characters player can see through walls and behind
 		}
 		
+		if (distance <= hearingDistance)
+			return ObstructionCheck(otherCharacter);
+		
 		if (distance <= seeingDistance)
-		{
-			if (ObstructionCheck(otherCharacter))
-			{
-				if (distance <= hearingDistance)
-					return true;
-
-				if (AngleCheck(otherCharacter))
-					return true;
-			}
-		}
+			return AngleCheck(otherCharacter) && ObstructionCheck(otherCharacter);
 
 		return false;
 	}
 
-	private bool AngleCheck(CharacterController other)
+	private bool AngleCheck(CharacterEntity other)
 	{
 		if (maxAngle <= 0f) return false;
 		if (maxAngle >= 360f) return true;
@@ -212,21 +264,28 @@ public class CharacterDetection : MonoBehaviour
 		return angle <= maxAngle;
 	}
 	
-	private bool ObstructionCheck(CharacterController otherCharacter)
+	private bool ObstructionCheck(CharacterEntity otherCharacter)
 	{
 		Vector3 eyesPos = selfCharacter.GetEyesPosition();
-		Vector3 otherPos =  otherCharacter.GetCenterPosition();
-		if(Physics.Linecast(eyesPos, otherPos, out var hit,obstructionLayers))
+		Vector3[] otherPositions = new Vector3[]
 		{
-			if (debugMode > 0) DebugDrawer.Line(eyesPos, hit.point, Color.red);
-			return false;
+			otherCharacter.GetPosition(),
+			otherCharacter.GetPosition() + otherCharacter.GetHeight() * Vector3.up
+		};
+		foreach (var otherPos in otherPositions)
+		{
+			if(!Physics.Linecast(eyesPos, otherPos, out var hit,Layers.MaskDetection))
+			{
+				if (debugMode > 0) DebugDrawer.Line(eyesPos, otherPos, Utils.ColorAlpha(Color.yellow, 0.9f));
+				return true;
+			}
+			
+			if (debugMode > 0) DebugDrawer.Line(eyesPos, hit.point, Utils.ColorAlpha(Color.gray, 0.8f));
 		}
 		
-		if (debugMode > 0) DebugDrawer.Line(eyesPos, otherPos, Utils.ColorAlpha(Color.green, Mathf.PI * 0.1f));
-		return true;
+		return false;
 	}
 	
-	#if UNITY_EDITOR
 	private void LateUpdate()
 	{
 		if (debugMode > 0)
@@ -253,14 +312,9 @@ public class CharacterDetection : MonoBehaviour
 			DebugDrawer.Line(forward, right, lineColor);
 			DebugDrawer.Line(right, center, lineColor);
 
-			debugString = "";
-			foreach (var otherCharacter in detectedCharacters)
+			foreach (var entry in awarenessMap)
 			{
-				if (!string.IsNullOrEmpty(debugString)) debugString += "\n";
-				debugString += ">" + otherCharacter.name;
-				if (debugMode > 0)
-					DebugDrawer.Line(selfCharacter.GetEyesPosition(), otherCharacter.GetCenterPosition(), 
-						ColorSettings.GetCharacterColor(selfCharacter));
+				DebugDrawer.Line(center, entry.Key.GetCenterPosition(), Utils.ColorAlpha(lineColor, entry.Value));
 			}
 		}
 	}
@@ -269,14 +323,22 @@ public class CharacterDetection : MonoBehaviour
 	{
 		if (debugMode > 0)
 		{
+			//debugString = "Time: " + lastTimeDetected.ToString("N3") + "\n";
+			debugString = "";
+			foreach (var entry in awarenessMap)
+			{
+				if (!string.IsNullOrEmpty(debugString)) debugString += "\n";
+				debugString += entry.Key.name + " : " + entry.Value.ToString("N2");
+			}
 			Utils.DrawWorldGUI(selfCharacter.GetEyesPosition(), debugString);
 		}
 	}
 	
+#if UNITY_EDITOR
 	private void OnDrawGizmosSelected()
 	{
-		if (!drawGizmos) return;
-		selfCharacter = GetComponent<CharacterController>();
+		if (!drawGizmos || Application.isPlaying) return;
+		selfCharacter = GetComponent<CharacterEntity>();
 		if (selfCharacter)
 		{
 			if (maxAngle <= 0f) return;
@@ -305,10 +367,6 @@ public class CharacterDetection : MonoBehaviour
 			
 			Gizmos.color = Utils.ColorScale(Color.magenta, Mathf.PI * 0.1f);
 			Utils.DrawGizmosCircle((left + right) / 2, Vector3.up, (left - right).magnitude/2f);
-			//Gizmos.DrawWireSphere(selfCharacter.GetPosition(), selfCharacter.GetRadius() + triggerRangeOffset);
-			
-			Gizmos.color = Color.darkOrchid;
-			Utils.DrawGizmosCircle(transform.position, Vector3.up, looseTargetDistance);
 		}
 	}
 	#endif

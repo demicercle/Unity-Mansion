@@ -27,6 +27,9 @@ public class CharacterAnimationEvent : MonoBehaviour
 	{
 		onCharacterAnimationEvent?.Invoke(EventType.Hit);
 		onHit.Invoke();
+		var anim = GetComponentInParent<CharacterAnimation>();
+		if (anim) anim.NotifyHit(); // étape 2 : cible l'arme en main
+		else foreach (var wp in GetComponentsInChildren<WeaponRenderer>()) wp.OnHit();
 	}
 	
 	public UnityEvent onShoot = new();
@@ -34,5 +37,12 @@ public class CharacterAnimationEvent : MonoBehaviour
 	{
 		onCharacterAnimationEvent?.Invoke(EventType.Shoot);
 		onShoot.Invoke();
+	}
+	
+	public UnityEvent onScream = new();
+	public void Scream()
+	{
+		onCharacterAnimationEvent?.Invoke(EventType.Scream);
+		onScream.Invoke();
 	}
 }

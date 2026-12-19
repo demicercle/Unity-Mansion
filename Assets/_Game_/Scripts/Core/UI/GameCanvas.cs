@@ -2,14 +2,13 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using IngameDebugConsole;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using Object = UnityEngine.Object;
 
-
+[RequireComponent(typeof(CanvasScaler))]
 public class GameCanvas : MonoBehaviour
 {
 	private static GameCanvas instance;
@@ -25,55 +24,54 @@ public class GameCanvas : MonoBehaviour
 	[Header("Viewport")]
 	[SerializeField] private RectTransform viewportRect;
 	[SerializeField] private RawImage viewportOverlay;
-	[Header("Buttons")]
+	[Header("Toggles")]
 	[SerializeField] private Toggle toggleGroupMode;
 	[SerializeField] private Toggle toggleTurnBased;
 	[SerializeField] private Toggle toggleActions;
-	[SerializeField] private Button button_actionRun;
-	[SerializeField] private Button button_endTurn;
+	[SerializeField] private Toggle toggleShouldEndTurn;
+	[Header("Buttons")]
+	[SerializeField] private Button buttonEndTurn;
+	[SerializeField] private Button buttonNextCharacter;
+	//[SerializeField] private Button buttonActionRun;
+	//[SerializeField] private Button buttonActionDefend;
 	[Header("Portraits")]
 	[SerializeField] private CharacterPortrait[] portraits;
 	[Header("Inventory")]
 	[SerializeField] private InventoryPanel inventoryPanel;
 	[SerializeField] private RawImage itemCursorImage;
+	[Header("Cursor")] 
+	[SerializeField] private TMP_Text cursorText;
+	[SerializeField] private bool displayHitChance;
+	[SerializeField] private bool displayLastResultDice;
+	[SerializeField] private bool displayWillHit;
+	[SerializeField] private bool displayHitBlocked;
+	[SerializeField] private bool displayHeightMod, displayRangeMod, displayOtherMod;
 
-	[Space] [Header("Animation")]
-	[SerializeField] [Tooltip("Blend Weight Layer1")] private List<Animator> endTurnAnimators;
-	[SerializeField] private int endTurnLayer;
-	[SerializeField] private float lerpSpeed;
-	[Space]
-	[SerializeField] private List<Animator> playerChangedAnimators;
-	[Space]
-	[Header("References")]
-	[SerializeField] private TextReference floatingText;
-	[Space]
+	[Header("References")] 
+	[SerializeField] private FloatingText floatingText;
 	[Header("UnityEvents")]
 	public UnityEvent<bool> onPlayerTurnChanged;
 	
 	//public bool mouseOverViewport { get; private set; }
 
-	public TextReference FloatingText(Object obj, string label)
+	public Vector2 referenceResolution
 	{
-		if (obj is CharacterController)
+		get
 		{
-			return floatingText.Duplicate().SetParent(transform).SetText(label).SetActive()
-				.SetFollows((obj as CharacterController).transform, (obj as CharacterController).GetCenterPosition(true));
+			if (canvasScaler.screenMatchMode == CanvasScaler.ScreenMatchMode.MatchWidthOrHeight)
+			{
+				return canvasScaler.referenceResolution;
+			}
+			else
+			{
+				return new Vector2(Screen.width, Screen.height);
+			}
 		}
-		
-		if (obj is Component)
-		{
-			return floatingText.Duplicate().SetParent(transform).SetText(label).SetActive()
-				.SetFollows((obj as Component).transform, default);
-		}
-		
-		Debug.LogWarning(this + " invalid floating text object: " + obj + " label=" + label);
-		return default;
 	}
-	
-	public TextReference FloatingText(Vector3 worldPosition, string label)
-	{
-		return floatingText.Duplicate().SetParent(transform).SetWorldPosition(worldPosition).SetText(label).SetActive();
-	}
+
+	public void FloatingText(Component obj, string label) => floatingText.Clone(obj.transform, label);
+	public void FloatingText(GameObject obj, string label) => floatingText.Clone(obj.transform, label);
+	public void FloatingText(Vector3 pos, string label) => floatingText.Clone(pos, label);
 
 	public void SetOverlayRenderTexture(RenderTexture rt)
 	{
@@ -86,27 +84,46 @@ public class GameCanvas : MonoBehaviour
 	private static GameTurnManager gameTurnManager => GameTurnManager.Instance;
 	private static GameInput gameInput => GameInput.Instance;
 
-	private CharacterController[] partyCharacters;
+	private CharacterEntity[] partyCharacters;
 	private MouseOverHandler viewportMouseHandler;
-	private ItemData currentItemToUse;
+	private ItemData currentDraggedItem;
+	private CanvasScaler canvasScaler;
+	private int calculatedHitChance;
+	private bool willHit;
+	private bool hitBlocked;
+	private int heightMod, rangeMod, otherMod;
+	private CharacterEntity selectedCharacter;
+	private CharacterEntity targetCharacter;
 	
 	private void Awake()
 	{
 		if (instance) Debug.LogError(this + " duplicated!");
 		instance = this;
 		
-		button_endTurn.onClick.AddListener(ClickEndTurn);
-		button_actionRun.onClick.AddListener(ClickRunAction);
+		for(int i = 0; i < portraits.Length; i++)
+			portraits[i].gameObject.SetActive(false);
+		
+		canvasScaler = GetComponent<CanvasScaler>();
+		
+		floatingText.gameObject.SetActive(false);
+		
+		buttonEndTurn.onClick.AddListener(ClickEndTurn);
+		buttonNextCharacter.onClick.AddListener(ClickNextCharacter);
+		//buttonActionRun.onClick.AddListener(ClickRunAction);
+		//buttonActionDefend.onClick.AddListener(ClickDefendAction);
 
 		viewportMouseHandler = viewportRect.GetComponent<MouseOverHandler>();
 		if(!viewportMouseHandler) viewportMouseHandler = viewportRect.gameObject.AddComponent<MouseOverHandler>();
 		viewportMouseHandler.onMouseOverChanged += OnViewportRectMouseOver;
 		viewportMouseHandler.onClicked += OnViewportRectClicked;
-		
-		floatingText.SetActive(false);
 
-		CharacterController.onPartyChanged += UpdatePortraits;
+		CharacterEntity.onPartyChanged += UpdatePortraits;
+		CharacterEntity.onAttackResult += OnAttackResult;
+		CharacterEntity.onAnyCharacterDamaged += OnAnyCharacterDamaged;
+		
 		CharacterSelection.selectionChanged += OnSelectionChanged;
+		
+		Destructible.onAnyDestructibleHit += OnAnyDestructibleHit;
 		
 		gameTurnManager.onLoadingGame += OnLoadingGame;
 		gameTurnManager.onPlayerChanged += OnPlayerChanged;
@@ -114,28 +131,61 @@ public class GameCanvas : MonoBehaviour
 
 	private void OnDestroy()
 	{
-		button_endTurn.onClick.RemoveListener( ClickEndTurn);
-		button_actionRun.onClick.RemoveListener(ClickRunAction);
+		buttonEndTurn.onClick.RemoveListener( ClickEndTurn);
+		buttonNextCharacter.onClick.RemoveListener(ClickNextCharacter);
+		//buttonActionRun.onClick.RemoveListener(ClickRunAction);
+		//buttonActionDefend.onClick.RemoveListener(ClickDefendAction);
 		
 		viewportMouseHandler.onMouseOverChanged -= OnViewportRectMouseOver;
 		viewportMouseHandler.onClicked -= OnViewportRectClicked;
 		
-		CharacterController.onPartyChanged -= UpdatePortraits;
+		CharacterEntity.onPartyChanged -= UpdatePortraits;
+		CharacterEntity.onAttackResult -= OnAttackResult;
+		CharacterEntity.onAnyCharacterDamaged -= OnAnyCharacterDamaged;
+
+		Destructible.onAnyDestructibleHit -= OnAnyDestructibleHit;
+		
 		CharacterSelection.selectionChanged -= OnSelectionChanged;
 		
 		gameTurnManager.onLoadingGame -= OnLoadingGame;
 		gameTurnManager.onPlayerChanged -= OnPlayerChanged;
 	}
 
-	private void Start()
+	private void OnAnyDestructibleHit(Destructible arg1, DamageInfo arg2, object arg3)
 	{
+		FloatingText(arg1, Mathf.CeilToInt(arg2.amount).ToString());
+	}
+
+	private void OnAnyCharacterDamaged(CharacterEntity target, DamageInfo damageInfo, object objectFrom)
+	{
+		FloatingText(target, Mathf.CeilToInt(damageInfo.amount).ToString());
+	}
+
+	private void OnAttackResult(CharacterEntity arg1, IAttackable arg2, CharacterEntity.AttackResult arg3, int d20)
+	{
+		if (arg2 is Component)
+		{
+			if (arg3 == CharacterEntity.AttackResult.Undefined)
+				FloatingText(arg2 as Component, LanguageSettings.Main.Cant);
+			else if (arg3 == CharacterEntity.AttackResult.Dodge)
+				FloatingText(arg2 as Component, LanguageSettings.Main.Dodge);
+			else if (arg3 == CharacterEntity.AttackResult.Miss)
+				FloatingText(arg2 as Component, LanguageSettings.Main.Miss);
+		}
+	}
+
+	private IEnumerator Start()
+	{
+		do yield return null;
+		while (GameTurnManager.Instance.IsLoading());
+		
 		UpdateSelectables();
 		
 		// event system checks
 		var selfEventSystem = GetComponentInChildren<EventSystem>();
 		if (selfEventSystem)
 		{
-			foreach (var otherEventSystem in FindObjectsByType<EventSystem>(default))
+			foreach (var otherEventSystem in FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
 			{
 				if (otherEventSystem != selfEventSystem)
 				{
@@ -147,18 +197,96 @@ public class GameCanvas : MonoBehaviour
 		}
 	}
 
+	private Color hitColor => Color.softGreen;
+	private Color missColor => Color.softRed;
+	
 	private void LateUpdate()
 	{
 		UpdateSelectables(); // TODO with events
 
-		currentItemToUse = gameInput.GetItemToUse();
-		itemCursorImage.gameObject.SetActive(currentItemToUse);
+		currentDraggedItem = gameInput.GetDraggedItem();
+		if (!currentDraggedItem) currentDraggedItem = gameInput.GetItemToUse();
+		itemCursorImage.gameObject.SetActive(currentDraggedItem);
 		if (itemCursorImage.gameObject.activeSelf)
 		{
-			itemCursorImage.texture = currentItemToUse.GetIcon();
+			itemCursorImage.texture = currentDraggedItem.GetIcon();
 			itemCursorImage.color = Utils.ColorAlpha(Color.white, gameInput.IsBlocked() ? 0.30f : 0.90f);
 			itemCursorImage.transform.position = gameInput.GetMousePosition();
 			itemCursorImage.transform.SetAsLastSibling();
+		}
+
+		targetCharacter = null;
+		cursorText.gameObject.SetActive(false);
+		
+		if (GameTurnManager.Instance.IsPlayerTurn() && CharacterSelection.TryGetSelectedCharacter(out selectedCharacter) && selectedCharacter)
+		{
+			if ( gameInput.GetAimedObject(out var mouseOverObject)	&& mouseOverObject.TryGetComponent(out targetCharacter) 
+																	&& selectedCharacter != targetCharacter
+																	&& (selectedCharacter.IsEnemyTo(targetCharacter) 
+																	    || (selectedCharacter.IsAiming() && selectedCharacter.WillHit(targetCharacter.gameObject))))
+			{
+				calculatedHitChance = selectedCharacter.CalculateHitChance(targetCharacter);
+				willHit = (DicePool.LastResult > 1 && calculatedHitChance < DicePool.LastResult) || DicePool.LastResult >= 20;
+				hitBlocked = selectedCharacter.IsUsingRangeWeapon() && !selectedCharacter.LOSCheck(targetCharacter);
+				
+				cursorText.text = "<size=14><b>" + targetCharacter.GetDisplayName() + "</b></size>\n";
+				cursorText.text += StringUtils.Greyscale("<size=9>(" + targetCharacter.GetHealthDescription() + ")</size>\n", Mathf.Lerp(0.2f, 0.8f, targetCharacter.GetDamageProgress()));
+
+				//cursorText.text += "<size=11>";
+				if (displayHitChance)
+				{
+					cursorText.text += StringUtils.Size("<b>" + LanguageSettings.Main.DescribeHitChance(calculatedHitChance) + "</b>", 13);
+					if (displayLastResultDice) cursorText.text += " / " + DicePool.LastResult;
+					if (displayWillHit) cursorText.text += " > " + StringUtils.Colorize(
+						willHit ? LanguageSettings.Main.WillHit : LanguageSettings.Main.WillMiss,
+						willHit ? hitColor : missColor);
+				}
+				//cursorText.text += "</size>";
+				
+				cursorText.text += "<size=8>";
+				if (selectedCharacter.IsUsingRangeWeapon())
+				{
+					if (!hitBlocked && displayRangeMod)
+					{
+						rangeMod = selectedCharacter.GetHitChanceModifiedByRange(targetCharacter);
+						if(rangeMod > selectedCharacter.GetHitChance()) cursorText.text += StringUtils.Colorize("\nRange +" + Mathf.Abs(rangeMod - selectedCharacter.GetHitChance()), hitColor);
+						if(rangeMod < selectedCharacter.GetHitChance()) cursorText.text += StringUtils.Colorize("\nRange -" + Mathf.Abs(rangeMod - selectedCharacter.GetHitChance()), missColor);
+					}
+					
+					if (!hitBlocked && displayHeightMod)
+					{
+						heightMod = selectedCharacter.GetHitChanceHeightModifier(targetCharacter.GetPosition().y - selectedCharacter.GetPosition().y);
+						if (heightMod != 0)
+							cursorText.text += StringUtils.Colorize(
+								"\nHeight " + (heightMod > 0 ? "+" : "-") + Mathf.Abs(heightMod),
+								heightMod > 0 ? hitColor : missColor);
+					}
+				}
+				cursorText.text += "</size>";
+
+				if (displayHitBlocked && hitBlocked)
+				{
+					cursorText.text += StringUtils.Colorize(StringUtils.Size("\n" + LanguageSettings.Main.HitBlocked, 11), missColor);
+				}
+
+				cursorText.text = cursorText.text.Trim(' ', ':');
+				cursorText.gameObject.SetActive(true);
+			}
+		}
+
+		if (GameInput.Instance.TryGetMouseOver(out PropComponent overProp) && overProp.TryGetComponent(out Inventory overInventory) && overInventory.IsLoot())
+		{
+			if (overInventory.TryGetItem(0, out var itemData))
+			{
+				cursorText.gameObject.SetActive(true);
+				cursorText.text = StringUtils.Bold(itemData.GetDisplayName());
+			}
+		}
+
+		if (cursorText.gameObject.activeSelf)
+		{
+			cursorText.transform.position = gameInput.GetMousePosition();
+			cursorText.raycastTarget = false;
 		}
 	}
 
@@ -166,7 +294,6 @@ public class GameCanvas : MonoBehaviour
 	{
 		Debug.Log(this + " OnPlayerChanged " + isPlayerTurn);
 		onPlayerTurnChanged?.Invoke(isPlayerTurn);
-		playerChangedAnimators.ForEach(anim => anim.SetBool("PlayerChanged", isPlayerTurn));
 	}
 
 	private void OnLoadingGame(bool isLoading)
@@ -190,7 +317,7 @@ public class GameCanvas : MonoBehaviour
 		{
 			if (selected.CanUseAction(CharacterAction.Run))
 			{
-				selected.Routines.AssignRunAction();
+				selected.Routines.AssignUseAction(CharacterAction.Run);
 			}
 			else
 			{
@@ -199,7 +326,24 @@ public class GameCanvas : MonoBehaviour
 		}
 	}
 
-	private void ClickEndTurn() => gameTurnManager.TryEndPlayerTurn();
+	private void ClickDefendAction()
+	{
+		if (CharacterSelection.TryGetSelectedCharacter(out var selected))
+		{
+			if (selected.CanUseAction(CharacterAction.Defend))
+			{
+				selected.Routines.AssignUseAction(CharacterAction.Defend);
+			}
+			else
+			{
+				selected.FloatingText_Cant();
+			}
+		}
+	}
+
+	private void ClickEndTurn() => gameTurnManager.TryEndPlayerTurn(false);
+
+	private void ClickNextCharacter() => CharacterSelection.SelectNextCharacter(true);
 
 	private void UpdatePortraits()
 	{
@@ -209,7 +353,7 @@ public class GameCanvas : MonoBehaviour
 			return;
 		}
 		
-		partyCharacters = CharacterController.GetPartyCharacters().ToArray();
+		partyCharacters = CharacterEntity.GetPartyCharacters().ToArray();
 		//Debug.Log(this + " UpdatePortraits partyCharacters=" + partyCharacters.Length);
 		for (int i = 0; i < portraits.Length; i++)
 		{
@@ -222,21 +366,21 @@ public class GameCanvas : MonoBehaviour
 		toggleGroupMode.isOn = gameInput.IsLeaderMode();
 		toggleTurnBased.isOn = gameTurnManager.IsTurnBasedMode();
 		toggleActions.isOn = gameTurnManager.SelectedCharacterIsControllable();
-		button_actionRun.interactable = gameTurnManager.SelectedCharacterCanUseRunAction();
+		toggleShouldEndTurn.isOn = gameTurnManager.PlayerShouldEndTurn();
+		//buttonActionRun.interactable = gameTurnManager.SelectedCharacterCanUseAction(CharacterAction.Run);
+		//buttonActionDefend.interactable = gameTurnManager.SelectedCharacterCanUseAction(CharacterAction.Defend);
 		
-		if (gameTurnManager.PlayerCanEndTurn())
+		if (gameTurnManager.PlayerCanEndTurn() && !gameTurnManager.IsWaiting())
 		{
-			button_endTurn.interactable = true;
+			buttonEndTurn.interactable = true;
 		}
 		else
 		{
-			button_endTurn.interactable = false;
+			buttonEndTurn.interactable = false;
 		}
 
-		if (lerpSpeed > 0)
-		{
-			endTurnAnimators.ForEach(anim => anim.SetLayerWeight(endTurnLayer, Mathf.Lerp(anim.GetLayerWeight(endTurnLayer), gameTurnManager.PlayerShouldEndTurn() ? 1f : 0f, Time.unscaledDeltaTime * lerpSpeed)));
-		}
+		buttonNextCharacter.interactable = CharacterEntity.CountLivingPartyCharacters() > 1;
+		buttonNextCharacter.gameObject.SetActive(buttonEndTurn.interactable);
 	}
 
 	private void OnSelectionChanged()
@@ -253,4 +397,18 @@ public class GameCanvas : MonoBehaviour
 		inventoryPanel.AssignInventory(null);
 	}
 	#endregion
+
+	private void OnGUI()
+	{
+		if (CharacterEntity.debugStats > 0 && selectedCharacter&& targetCharacter)
+		{
+			var debugString = "";
+			debugString += "hitChance Raw " + selectedCharacter.GetHitChance();
+			debugString += "\nhitChance Range " + selectedCharacter.GetHitChanceModifiedByRange(targetCharacter);
+			debugString += "\nhitChance Height " + selectedCharacter.GetHitChanceHeightModifier(targetCharacter);
+			debugString += "\nhitChance = " + selectedCharacter.CalculateHitChance(targetCharacter);
+			
+			Utils.DrawWorldGUI(targetCharacter.GetPosition(), debugString);
+		}
+	}
 }

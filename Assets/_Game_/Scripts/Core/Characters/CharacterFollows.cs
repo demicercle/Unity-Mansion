@@ -9,28 +9,33 @@ public class CharacterFollows : MonoBehaviour
 	public static int debugMode { get; set; }
 	
 	[SerializeField] [Range(0.5f, 12.0f)] private float followDistance = 3.0f;
-	[SerializeField] [Range(0.1f, 10f)] private float tickTime = 1.0f;
-	[SerializeField] [Range(-10f, 0f)] private float minHeading = 1.5f;
-	[SerializeField] [Range(-10f, 0f)] private float maxHeading = 1.5f;
+	[SerializeField] [Range(0.0f, 12.0f)] private float avoidDistance = 1.0f;
+	[SerializeField] [Range(0.0f, 10f)] private float tickTime = 1.0f;
+	[SerializeField] private float headingDistance = 0.5f;
 	[SerializeField] [Min(0)] private float headingSpeed = 1.5f;
-	[SerializeField] [Range(0f, 1f)] private float headingScale = 0.5f;
 
-	public void SetLeader(CharacterController newLeader)
+	public void SetLeader(CharacterEntity newLeader)
 	{
 		leaderCharacter = newLeader;
+		enabled = true;
 	}
 
-	private CharacterController selfCharacter;
-	private CharacterController leaderCharacter;
+	public CharacterEntity GetLeader() => leaderCharacter;
+
+	private CharacterEntity selfCharacter;
+	private CharacterEntity leaderCharacter;
 	private CharacterAgent agent;
 	private Transform dummy;
-	private float heading;
 	private Vector3 headingPos;
+	private Vector3 leaderWorldVelocity;
+	private float distanceToDummy;
+	private float distanceToLeader;
 
 	private void Awake()
 	{
-		enabled = false;
 		dummy = new GameObject("Follow Dummy (" + name + ")").transform;
+		dummy.gameObject.hideFlags = HideFlags.HideInHierarchy;
+		enabled = false;
 	}
 
 	private void OnDestroy()
@@ -43,23 +48,19 @@ public class CharacterFollows : MonoBehaviour
 		if (debugMode>0) Debug.Log(this + " OnEnable");
 		if (!selfCharacter)
 		{
-			selfCharacter = GetComponent<CharacterController>();
+			selfCharacter = GetComponent<CharacterEntity>();
 			if (!selfCharacter) Debug.LogError(this + " no character");
 			agent = selfCharacter.GetAgent();
 		}
-		selfCharacter.Routines.OnStarted += OnNewRoutineStarted;
-		StartCoroutine(FollowCoroutine());
+		selfCharacter.Routines.onStarted += OnNewRoutineStarted;
 	}
 
 	private void OnDisable() // enabled=false on assign (CharacterRoutines)
 	{
+		if (debugMode>0) Debug.Log(this + " OnDisable ");
 		if (selfCharacter)
 		{
-			if (debugMode>0) Debug.Log(this + " OnDisable");
-			selfCharacter.Routines.OnStarted -= OnNewRoutineStarted;
-			StopAllCoroutines();
-			agent.AssignFollowTransform(null);
-			agent.updateRotation = true;
+			selfCharacter.Routines.onStarted -= OnNewRoutineStarted;
 		}
 	}
 
@@ -69,76 +70,47 @@ public class CharacterFollows : MonoBehaviour
 		enabled = false;
 	}
 
-	IEnumerator FollowCoroutine()
-	{
-		yield return null;
-
-		dummy.position = transform.position;
-		
-		while (leaderCharacter && !leaderCharacter.IsDead() && !selfCharacter.IsDead() && GameInput.Instance.IsLeaderMode())
-		{
-			heading = Mathf.Lerp(minHeading, maxHeading, CharacterController.PartyCount <= 0 ? 0f :
-				selfCharacter.GetPartyIndex() / CharacterController.PartyCount);
-
-			headingPos = leaderCharacter.transform.position
-			             + leaderCharacter.transform.forward * headingScale * heading;
-			
-			agent.AssignFollowTransform(dummy, followDistance);
-			agent.SetObstacle(!agent.IsMoving());
-			
-			if (debugMode > 0)
-			{
-				DebugDrawer.Line(selfCharacter.GetCenterPosition(), leaderCharacter.GetCenterPosition(), Color.softBlue, tickTime);
-				DebugDrawer.Line(selfCharacter.GetCenterPosition(), headingPos, Color.softBlue, tickTime);
-				DebugDrawer.WireDisc(headingPos, followDistance, Color.softBlue, tickTime);
-			}
-			
-			yield return new WaitForSeconds(tickTime);
-		}
-
-		enabled = false;
-	}
-
 	private void LateUpdate()
 	{
 		if (dummy)
 		{
 			dummy.SetParent(null, true);
 			
-			dummy.position = headingSpeed <= 0 ? headingPos :
-				Vector3.Lerp(dummy.position, headingPos, Time.deltaTime * headingSpeed);
+			headingPos = leaderCharacter.GetPosition();
+			
+			headingPos -= leaderCharacter.GetDirection() * (leaderCharacter.IsMoving() ? 1.0f : 0.0f) * headingDistance / Vector3.Distance(selfCharacter.GetPosition(), leaderCharacter.GetPosition());
 
-			if (leaderCharacter && agent.velocity.magnitude <= MinVelocityToLook)
+			NavUtils.TryGetNearestNavPosition(headingPos, agent.GetRadius(), out headingPos);
+			
+			dummy.position = headingSpeed <= 0 ? headingPos : Vector3.MoveTowards(dummy.position, headingPos, Time.deltaTime * headingSpeed * selfCharacter.GetAgent().GetMaxSpeed());
+		
+			distanceToDummy = selfCharacter.GetDistanceTo(dummy.position);
+			
+			if (distanceToDummy <= Mathf.Min(headingDistance, followDistance))
 			{
-				agent.updateRotation = false;
-				selfCharacter.LookWorldPosition(leaderCharacter.GetCenterPosition(), Time.deltaTime);
+				agent.StopMovement();
 			}
 			else
 			{
-				agent.updateRotation = true;
+				agent.AssignFollowTransform(dummy, followDistance);
+				agent.StartMove();
 			}
-		
+			
 			if (debugMode > 0)
 			{
-				DebugDrawer.WireDisc(headingPos, followDistance, Color.softBlue, tickTime);
-				DebugDrawer.WireDisc(dummy.position, followDistance, Color.aquamarine, tickTime);
+				DebugDrawer.WireDisc(headingPos, followDistance, Color.softBlue, 0);
+				DebugDrawer.WireDisc(dummy.position, followDistance, Color.aquamarine, 0);
 			}
 		}
 	}
 
 	private void OnDrawGizmosSelected()
 	{
-		if (!Utils.IsEditorPrefabStage()) 
+		if (!Utils.IsEditorPrefabStage() || Application.isPlaying) 
 			return;
 		
-		minHeading = Mathf.Min(minHeading, maxHeading);
-		maxHeading = Mathf.Max(maxHeading, minHeading);
-		
 		Gizmos.color = Color.softBlue;
-		Gizmos.DrawLine(transform.position, transform.position + transform.forward * headingScale * minHeading);
-		Utils.DrawGizmosCircle(transform.position + transform.forward * headingScale * minHeading, Vector3.up, followDistance);
-		Gizmos.color = Color.deepSkyBlue;
-		Gizmos.DrawLine(transform.position, transform.position + transform.forward * headingScale * maxHeading);
-		Utils.DrawGizmosCircle(transform.position + transform.forward * headingScale * maxHeading, Vector3.up, followDistance);
+		Gizmos.DrawLine(transform.position, transform.position + transform.forward * headingDistance);
+		Utils.DrawGizmosCircle(transform.position + transform.forward * headingDistance, Vector3.up, followDistance);
 	}
 }

@@ -142,6 +142,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: CameraPivot
       objectReference: {fileID: 0}
+    - target: {fileID: 5820440422213840781, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
+      propertyPath: raycastMask.m_Bits
+      value: 262144
+      objectReference: {fileID: 0}
     - target: {fileID: 6448026860638161089, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
       propertyPath: sceneLoaded.m_PersistentCalls.m_Calls.Array.size
       value: 0
@@ -159,52 +163,48 @@ PrefabInstance:
       value: 3.5
       objectReference: {fileID: 0}
     - target: {fileID: 6476284808873527906, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
-      propertyPath: lerpSpeed
-      value: 8
-      objectReference: {fileID: 0}
-    - target: {fileID: 6476284808873527906, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
       propertyPath: worldHeight
       value: 8
       objectReference: {fileID: 0}
     - target: {fileID: 6476284808873527906, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
-      propertyPath: orbitSpeed.x
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 6476284808873527906, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
-      propertyPath: focusPosition.y
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 6476284808873527906, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
-      propertyPath: orbitMaxSpeed.x
-      value: 1.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 6476284808873527906, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
-      propertyPath: worldBounds.m_Center.y
+      propertyPath: editorFocusY
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6476284808873527906, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
-      propertyPath: worldBounds.m_Extent.x
-      value: 20
+      propertyPath: focusPosition.x
+      value: -19.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 6476284808873527906, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
+      propertyPath: focusPosition.y
+      value: 3.625
+      objectReference: {fileID: 0}
+    - target: {fileID: 6476284808873527906, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
+      propertyPath: focusPosition.z
+      value: 1.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 6476284808873527906, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
+      propertyPath: worldBounds.m_Center.y
+      value: 3.625
       objectReference: {fileID: 0}
     - target: {fileID: 6476284808873527906, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
       propertyPath: worldBounds.m_Extent.y
-      value: 8
+      value: 3.625
       objectReference: {fileID: 0}
     - target: {fileID: 6476284808873527906, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
-      propertyPath: worldBounds.m_Extent.z
-      value: 15
+      propertyPath: fogEndCurve.m_Curve.Array.data[1].value
+      value: 20
       objectReference: {fileID: 0}
     - target: {fileID: 6873523688060535263, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 10.86133
+      value: -21
       objectReference: {fileID: 0}
     - target: {fileID: 6873523688060535263, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3
+      value: 3.625
       objectReference: {fileID: 0}
     - target: {fileID: 6873523688060535263, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -11.50051
+      value: 1.9999998
       objectReference: {fileID: 0}
     - target: {fileID: 6873523688060535263, guid: 4a2643e32cccea04a8e8ddce9273fb01, type: 3}
       propertyPath: m_LocalRotation.w
@@ -270,6 +270,18 @@ PrefabInstance:
     - target: {fileID: 76997725390126946, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1640563602597091851, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
+      propertyPath: cellSize
+      value: 2.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 2856407218528173990, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
+      propertyPath: enemySpreadHP
+      value: 21
+      objectReference: {fileID: 0}
+    - target: {fileID: 2856407218528173990, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
+      propertyPath: nextLevelName
+      value: 
       objectReference: {fileID: 0}
     - target: {fileID: 3046778136213016739, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
       propertyPath: m_AnchorMax.y
@@ -406,6 +418,18 @@ PrefabInstance:
     - target: {fileID: 6826313310778340037, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6971183484183924486, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
+      propertyPath: m_CellSize.x
+      value: 2.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6971183484183924486, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
+      propertyPath: m_CellSize.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6971183484183924486, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
+      propertyPath: m_CellSize.z
+      value: 2.5
       objectReference: {fileID: 0}
     - target: {fileID: 7138105096927598453, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
       propertyPath: m_LocalPosition.x

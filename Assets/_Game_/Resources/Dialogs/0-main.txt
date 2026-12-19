@@ -3,7 +3,44 @@
 
 
 
+You must gather your party...
 
 
+no actions!
+miss!
+dodge!
+hit!
+can't!
+take this!
+run!
+healed!
+empty!
+full!
+loaded!
+not now!
 
+Uninjured
+Lightly wounded
+Wounded
+Badly wounded
+At death's doors
 
+:
+
+//None,
+Increase your max movement distance for this turn.
+//Attack,
+//Interact,
+//Talk,
+Get an extra chance to dodge the next attack on you.
+The next attack on you will trigger a counter-attack.
+//Reload,
+//UseItem,
+//GiveItem,
+//DropItem,
+//PickupItem,
+//LaunchItem,
+//DrinkItem,
+
+defend!
+ready!

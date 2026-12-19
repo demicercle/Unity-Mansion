@@ -6,6 +6,8 @@ using UnityEngine;
 
 public class RoomTrigger : MonoBehaviour
 {
+	public static int debugMode { get; set; }
+	
 	public static List<RoomTrigger> allRooms = new List<RoomTrigger>();
 	public static List<RoomTrigger> activeRooms = new List<RoomTrigger>();
 
@@ -14,7 +16,7 @@ public class RoomTrigger : MonoBehaviour
 		return !activeRooms.Any(room => room.HasPosition(world));
 	}
 	
-	public static bool IsCharacterVisible(CharacterController character)
+	public static bool IsCharacterVisible(CharacterEntity character)
 	{
 		if (activeRooms.Any(room => room.HasCharacter(character)))
 			return false;
@@ -22,11 +24,35 @@ public class RoomTrigger : MonoBehaviour
 		return true;
 	}
 
-	public static bool TryGetRoom(CharacterController character, out RoomTrigger inRoom)
+	public static void RevealAtPosition(Vector3 getPosition)
+	{
+		if (!IsPositionVisible(getPosition))
+		{
+			foreach (var room in activeRooms.ToArray())
+			{
+				if (room.HasPosition(getPosition))
+				{
+					room.Explore();
+				}
+			}
+		}
+	}
+
+	public bool IsName(string n) => name == n;
+	public string GetName() => name;
+
+	public RoomTrigger[] GetConnectedRooms(System.Func<RoomTrigger, bool> predicate = null)
+	{
+		return allRooms.Where(otherRoom => otherRoom != this
+		                                   && otherRoom.doors.Any(otherDoor => doors.Contains(otherDoor))
+		                                   && (predicate == null || predicate(otherRoom))).ToArray();
+	}
+
+	public static bool TryGetRoom(Vector3 position, out RoomTrigger inRoom)
 	{
 		foreach (var room in allRooms)
 		{
-			if (room.HasCharacter(character))
+			if (room.HasPosition(position))
 			{
 				inRoom = room;
 				return true;
@@ -37,9 +63,16 @@ public class RoomTrigger : MonoBehaviour
 		return false;
 	}
 	
-	public List<CharacterController> GetCharacters()
+	public static bool TryGetRoom(CharacterEntity character, out RoomTrigger inRoom)
 	{
-		var outList = new  List<CharacterController>();
+		return TryGetRoom(character.GetCenterPosition(), out inRoom);
+	}
+
+	public GameObject[] GetDoors() => doors.ToArray();
+	
+	public List<CharacterEntity> GetCharacters()
+	{
+		var outList = new  List<CharacterEntity>();
 		foreach (var trigger in triggers)
 		{
 			outList.AddRange(trigger.GetCharacters());
@@ -50,9 +83,8 @@ public class RoomTrigger : MonoBehaviour
 	public static System.Action onChanged;
 	
 	[Header("Settings")]
-	[SerializeField] private List<PropComponent> doors = new List<PropComponent>();
+	[SerializeField] private List<GameObject> doors = new List<GameObject>();
 	[SerializeField] private List<CharacterTrigger> triggers =  new List<CharacterTrigger>();
-	[SerializeField] private float ceilingHeight = 0.1f;
 	
 	private bool createCeilings;
 	private List<BoxCollider> ceilings = new List<BoxCollider>();
@@ -63,15 +95,24 @@ public class RoomTrigger : MonoBehaviour
 	{
 		if (!gameObject.activeSelf)
 		{
-			Debug.Log(this + " already explored");
+			if(debugMode > 0) Debug.Log(this + " already explored");
 			return;
 		}
 		
 		gameObject.SetActive(false);
 		onChanged?.Invoke();
 	}
+
+	public void Refresh()
+	{
+		if(debugMode > 0) Debug.Log(this + " Refresh triggers");
+		foreach (var trigger in triggers)
+		{
+			trigger.Refresh();
+		}
+	}
 	
-	public bool HasCharacter(CharacterController character)
+	public bool HasCharacter(CharacterEntity character)
 	{
 		return triggers.Any(t => t.HasCharacter(character));
 	}
@@ -99,6 +140,8 @@ public class RoomTrigger : MonoBehaviour
 		doors.Clear();
 		var allDoors = Utils.FindObjects<PropComponent>()
 			.Where(p => p.CompareTag(Tags.TagDoor));
+		var allDestructibles = Utils.FindObjects<Destructible>();
+		
 		foreach (var trigger in triggers)
 		{
 			var bounds = trigger.GetWorldBounds();
@@ -107,8 +150,17 @@ public class RoomTrigger : MonoBehaviour
 			{
 				if (bounds.Contains(door.transform.position))
 				{
-					if (!doors.Contains(door))
-						doors.Add(door);
+					if (!doors.Contains(door.gameObject))
+						doors.Add(door.gameObject);
+				}
+			}
+
+			foreach (var destructible in allDestructibles)
+			{
+				if (bounds.Contains(destructible.transform.position))
+				{
+					if(!doors.Contains(destructible.gameObject))
+						doors.Add(destructible.gameObject);
 				}
 			}
 		}
@@ -117,15 +169,17 @@ public class RoomTrigger : MonoBehaviour
 	
 	private void OnDrawGizmosSelected()
 	{
+		if (Application.isPlaying) return;
 		foreach (var door in doors)
 		{
 			if (!door) continue;
 			//Gizmos.DrawLine(transform.position, door.transform.position);
-			door.DrawGizmoBox();
+			if(door.TryGetComponent<PropComponent>(out var prop)) prop.DrawGizmoBox();
 		}
 
 		foreach (var trigger in triggers)
 		{
+			if (!trigger) continue;
 			var bounds = trigger.GetWorldBounds();
 			Gizmos.color = Utils.ColorAlpha(Color.yellow, 0.5f);
 			Gizmos.DrawWireCube(bounds.center, bounds.size);
@@ -146,22 +200,28 @@ public class RoomTrigger : MonoBehaviour
 	private void OnEnable()
 	{
 		activeRooms.Add(this);
-		//Debug.Log(this + " OnEnable activeRooms=" + activeRooms.Count);
+		if(debugMode > 0) Debug.Log(this + " OnEnable activeRooms=" + activeRooms.Count);
 		
-		foreach (var door in doors)
+		foreach (var doorObj in doors)
 		{
-			door.onInteracted += Explore;
+			if(doorObj.TryGetComponent(out PropComponent door))
+				door.onInteracted += Explore;
+			if(doorObj.TryGetComponent(out Destructible destructible))
+				destructible.breaks.AddListener(Explore);
 		}
 	}
 
 	private void OnDisable()
 	{
 		activeRooms.Remove(this);
-		//Debug.Log(this + " OnEnable activeRooms=" + activeRooms.Count);
+		if(debugMode > 0) Debug.Log(this + " OnDisable activeRooms=" + activeRooms.Count);
 		
-		foreach (var door in doors)
+		foreach (var doorObj in doors)
 		{
-			door.onInteracted -= Explore;
+			if(doorObj.TryGetComponent(out PropComponent door))
+				door.onInteracted -= Explore;
+			if(doorObj.TryGetComponent(out Destructible destructible))
+				destructible.breaks.RemoveListener(Explore);
 		}
 	}
 }

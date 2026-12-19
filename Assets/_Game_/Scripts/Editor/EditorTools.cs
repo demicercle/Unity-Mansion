@@ -82,7 +82,7 @@ public static class EditorTools
 	private static void MapCheck_InvalidColliders()
 	{
 		var invalidColliders = new List<Object>();
-		var colliders = Object.FindObjectsByType<Collider>(default);
+		var colliders = Object.FindObjectsByType<Collider>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
 		foreach (var collider in colliders)
 		{
 			var localScale = collider.transform.localScale;
@@ -119,7 +119,29 @@ public static class EditorTools
 		}
 	}
 	
-	[MenuItem("Tools/Selection/UnfoldAllGameObjects")]
+	[MenuItem("Tools/Selection/SmartRename")]
+	private static void SmartRename()
+	{
+		var transforms = Selection.transforms;
+		Undo.RecordObjects(transforms, "SmartRename");
+		for (int i = 0; i < transforms.Length; i++)
+		{
+			transforms[i].name = transforms[i].name.Replace(' ', '_').TrimEnd(' ', '_', '(', ')','0','1','2','3','4','5','6','7','8','9') + "_" + i;
+		}
+	}
+	
+	[MenuItem("Tools/Selection/SortAlphanumeric")]
+	private static void SortAlphanumeric()
+	{
+		var transforms = Selection.transforms.OrderBy(t => t.name).ToArray();
+		Undo.RecordObjects(transforms, "SmartRename");
+		for (int i = 0; i < transforms.Length; i++)
+		{
+			transforms[i].SetSiblingIndex(i);
+		}
+	}
+	
+	/*[MenuItem("Tools/Selection/UnfoldAllGameObjects")]
 	private static void UnfoldAllGameObjects()
 	{
 		// Récupère la fenêtre Hierarchy
@@ -144,9 +166,9 @@ public static class EditorTools
 		}
 		
 		hierarchyWindow.Repaint();
-	}
+	}*/
 	
-	private static void SetExpandedRecursive(Transform transform, bool expanded)
+	/*private static void SetExpandedRecursive(Transform transform, bool expanded)
 	{
 		// Utilise la réflexion pour accéder à la propriété "expanded" de la Hierarchy
 		var sceneHierarchyWindowType = typeof(EditorWindow).Assembly.GetType("UnityEditor.SceneHierarchyWindow");
@@ -161,9 +183,11 @@ public static class EditorTools
 
 		if (setExpandedMethod != null)
 		{
+			#pragma warning disable CS0619 // Unity 6: GetInstanceID obsolete-as-error, appel reflechi best-effort
 			setExpandedMethod.Invoke(sceneHierarchyWindow, new object[] { transform.GetInstanceID(), expanded });
+			#pragma warning restore CS0619
 		}
-	}
+	}*/
 	
 
 	#endregion

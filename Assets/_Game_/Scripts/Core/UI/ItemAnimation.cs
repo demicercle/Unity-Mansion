@@ -1,25 +1,32 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 [RequireComponent(typeof(Animation))]
 public class ItemAnimation : MonoBehaviour
 {
+	private static List<ItemAnimation> activeInstances  = new List<ItemAnimation>();
+	
 	public enum TriggerType
 	{
 		None = -1,
 		Loot = 0,
 		Use = 1
 	}
-	
+
+	[SerializeField] private float startDelay = 0.5f;
 	[SerializeField] private RawImage iconContainer;
 	[SerializeField] private TriggerType triggerType;
-	
+
+	public UnityEvent onPlayed;
 	
 	private bool displayOnLoot => triggerType == TriggerType.Loot;
 	private bool displayOnUse => triggerType == TriggerType.Use;
 
+	private ScreenFollowsWorld screenFollowsWorld;
 	private Inventory inventoryFrom, inventoryTo;
 	private RectTransform rectTransform;
 	private bool isClone;
@@ -43,6 +50,7 @@ public class ItemAnimation : MonoBehaviour
 		rectTransform = GetComponent<RectTransform>();
 		animation = GetComponent<Animation>();
 		animation.playAutomatically = false;
+		screenFollowsWorld = Utils.GetOrAddComponent<ScreenFollowsWorld>(gameObject);
 	}
 
 	private void OnDestroy()
@@ -71,10 +79,8 @@ public class ItemAnimation : MonoBehaviour
 		instance.isClone = true;
 		instance.iconContainer.texture = itemData.GetIcon();
 		instance.inventoryFrom  = fromInventory;
-		if(objectTo is CharacterController) 
-			instance.inventoryTo = (objectTo as CharacterController).GetComponent<Inventory>();
-		else 
-			Debug.LogWarning(this + " objectTo=" + objectTo + " cannot find position");
+		if(objectTo is CharacterEntity) 
+			instance.inventoryFrom = (objectTo as CharacterEntity).GetComponent<Inventory>();
 	}
 
 	private IEnumerator Start()
@@ -87,9 +93,16 @@ public class ItemAnimation : MonoBehaviour
 			gameObject.SetActive(false);
 			yield break;
 		}
+
+		activeInstances.Add(this);
+		
+		iconContainer.enabled = false;
+		yield return new WaitForSeconds(activeInstances.Count * startDelay);
+		iconContainer.enabled = true;
 		
 		animation.clip = animation.GetClip(typeof(ItemAnimation) + "_" + triggerType.ToString());
 		animation.Play(animation.clip.name);
+		onPlayed?.Invoke();
 		
 		do
 		{
@@ -105,16 +118,13 @@ public class ItemAnimation : MonoBehaviour
 		{
 			if (!inventoryTo)
 			{
-				rectTransform.anchoredPosition = GetScreenPosition(inventoryFrom.GetPosition());
+				screenFollowsWorld.SetWorldOffset(inventoryFrom.GetPosition());
 			}
 			else
 			{
-				rectTransform.anchoredPosition = GetScreenPosition(
-					Vector3.Lerp( inventoryFrom.GetPosition(), inventoryTo.GetPosition(), animation[animation.clip.name].normalizedTime)
-				);
+				screenFollowsWorld.SetWorldOffset(Vector3.Lerp(inventoryFrom.GetPosition(), inventoryTo.GetPosition(),
+					animation[animation.clip.name].normalizedTime));
 			}
 		}
 	}
-
-	private Vector3 GetScreenPosition(Vector3 world) => Camera.main.WorldToScreenPoint(world);
 }
