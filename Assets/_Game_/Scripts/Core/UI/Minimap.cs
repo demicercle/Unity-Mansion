@@ -12,7 +12,7 @@ public class Minimap : MonoBehaviour
 	[Header("Camera")]
 	[SerializeField] private Vector3 cameraEulerAngles = new Vector3(35.264f, 45f, 0f);
 	[SerializeField] [Min(1f)] private float framingPadding = 1.05f;
-	[SerializeField] private LayerMask cullingMask = LayerMask.GetMask("Default", "TransparentFX", "Ignore Raycast", "Water", "Ground", "Wall", "Character", "Trigger", "Prop");
+	[SerializeField] private LayerMask cullingMask;
 	[SerializeField] private Color cameraBackgroundColor = new Color(0.027f, 0.043f, 0.063f, 1f);
 
 	[Header("Render Texture")]
@@ -26,6 +26,10 @@ public class Minimap : MonoBehaviour
 
 	private void Awake()
 	{
+		if (cullingMask.value == 0)
+		{
+			cullingMask = LayerMask.GetMask("Default", "TransparentFX", "Ignore Raycast", "Water", "Ground", "Wall", "Character", "Trigger", "Prop");
+		}
 		CreatePanel();
 		CreateCamera();
 		CreateRenderTexture();
