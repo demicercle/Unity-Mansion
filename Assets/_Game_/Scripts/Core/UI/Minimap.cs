@@ -10,10 +10,14 @@ public class Minimap : MonoBehaviour
 	[SerializeField] private Color panelBackgroundColor = new Color(0.027f, 0.043f, 0.063f, 0.9f);
 
 	[Header("Camera")]
-	[SerializeField] private Vector3 cameraEulerAngles = new Vector3(35.264f, 45f, 0f);
+	[SerializeField] private Vector3 cameraEulerAngles = new Vector3(90f, 0f, -90f);
 	[SerializeField] [Min(1f)] private float framingPadding = 1.05f;
 	[SerializeField] private LayerMask cullingMask;
 	[SerializeField] private Color cameraBackgroundColor = new Color(0.027f, 0.043f, 0.063f, 1f);
+
+	[Header("Focus Marker")]
+	[SerializeField] [Min(1f)] private float focusMarkerSize = 12f;
+	[SerializeField] private Color focusMarkerColor = new Color(1f, 0.8f, 0.1f, 1f);
 
 	[Header("Render Texture")]
 	[SerializeField] [Min(16)] private int textureWidth = 512;
@@ -21,6 +25,7 @@ public class Minimap : MonoBehaviour
 	private LevelComponent currentLevel;
 	private GameObject panel;
 	private RawImage minimapImage;
+	private RectTransform focusMarker;
 	private Camera minimapCamera;
 	private RenderTexture renderTexture;
 
@@ -28,7 +33,7 @@ public class Minimap : MonoBehaviour
 	{
 		if (cullingMask.value == 0)
 		{
-			cullingMask = LayerMask.GetMask("Default", "TransparentFX", "Ignore Raycast", "Water", "Ground", "Wall", "Character", "Trigger", "Prop");
+			cullingMask = LayerMask.GetMask("Default", "TransparentFX", "Ignore Raycast", "Water", "Ground", "Wall", "Trigger", "Prop", "Fog");
 		}
 		CreatePanel();
 		CreateCamera();
@@ -57,6 +62,28 @@ public class Minimap : MonoBehaviour
 			renderTexture.Release();
 			Destroy(renderTexture);
 		}
+	}
+
+	private void LateUpdate()
+	{
+		var cameraPivot = CameraPivot.Instance;
+		if (!focusMarker || !minimapCamera || !minimapCamera.enabled || !cameraPivot)
+		{
+			if (focusMarker) focusMarker.gameObject.SetActive(false);
+			return;
+		}
+
+		var viewport = minimapCamera.WorldToViewportPoint(cameraPivot.GetFocusPosition());
+		bool visible = viewport.z > 0f
+			&& viewport.x >= 0f && viewport.x <= 1f
+			&& viewport.y >= 0f && viewport.y <= 1f;
+		focusMarker.gameObject.SetActive(visible);
+		if (!visible) return;
+
+		var anchor = new Vector2(viewport.x, viewport.y);
+		focusMarker.anchorMin = anchor;
+		focusMarker.anchorMax = anchor;
+		focusMarker.anchoredPosition = Vector2.zero;
 	}
 
 	private void RefreshLevel() => SetLevel(Utils.FindFirstObject<LevelComponent>());
@@ -141,6 +168,25 @@ public class Minimap : MonoBehaviour
 		imageRect.offsetMax = -Vector2.one * panelPadding;
 		minimapImage = imageObject.GetComponent<RawImage>();
 		minimapImage.raycastTarget = false;
+		CreateFocusMarker(imageRect);
+	}
+
+	private void CreateFocusMarker(RectTransform parent)
+	{
+		var markerObject = new GameObject("CameraFocusMarker", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+		markerObject.layer = panel.layer;
+		focusMarker = markerObject.GetComponent<RectTransform>();
+		focusMarker.SetParent(parent, false);
+		focusMarker.anchorMin = new Vector2(0.5f, 0.5f);
+		focusMarker.anchorMax = new Vector2(0.5f, 0.5f);
+		focusMarker.pivot = new Vector2(0.5f, 0.5f);
+		focusMarker.anchoredPosition = Vector2.zero;
+		focusMarker.sizeDelta = Vector2.one * focusMarkerSize;
+		focusMarker.localRotation = Quaternion.Euler(0f, 0f, 45f);
+		var markerImage = markerObject.GetComponent<Image>();
+		markerImage.color = focusMarkerColor;
+		markerImage.raycastTarget = false;
+		markerObject.SetActive(false);
 	}
 
 	private void CreateCamera()

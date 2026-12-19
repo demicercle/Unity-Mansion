@@ -56,6 +56,8 @@ MonoBehaviour:
   framingPadding: 1.05
   cullingMask:
     serializedVersion: 2
-    m_Bits: 3031
+    m_Bits: 6871
   cameraBackgroundColor: {r: 0.027, g: 0.043, b: 0.063, a: 1}
+  focusMarkerSize: 12
+  focusMarkerColor: {r: 1, g: 0.8, b: 0.1, a: 1}
   textureWidth: 512
