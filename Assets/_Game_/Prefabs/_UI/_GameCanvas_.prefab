@@ -1119,6 +1119,65 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+--- !u!1 &4404007248126698307
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5181384660195389625}
+  - component: {fileID: 1767980871646165321}
+  m_Layer: 5
+  m_Name: Minimap
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &5181384660195389625
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4404007248126698307}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7224756389036309427}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 1, y: 1}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: -59.650482, y: -60.644653}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1767980871646165321
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4404007248126698307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3772620d53ff4650b89563f2162b1cdf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  panelSize: {x: 256, y: 192}
+  panelMargin: {x: 16, y: 16}
+  panelPadding: 4
+  panelBackgroundColor: {r: 0.027, g: 0.043, b: 0.063, a: 0.9}
+  cameraEulerAngles: {x: 35.264, y: 45, z: 0}
+  framingPadding: 1.05
+  cullingMask:
+    serializedVersion: 2
+    m_Bits: 3031
+  cameraBackgroundColor: {r: 0.027, g: 0.043, b: 0.063, a: 1}
+  textureWidth: 512
 --- !u!1 &4575319083674749594
 GameObject:
   m_ObjectHideFlags: 0
@@ -1462,7 +1521,6 @@ GameObject:
   - component: {fileID: 4742009770716821865}
   - component: {fileID: 2941795032772678768}
   - component: {fileID: 6660572087860162430}
-  - component: {fileID: 3772620053886350901}
   m_Layer: 5
   m_Name: _GameCanvas_
   m_TagString: Untagged
@@ -1482,6 +1540,7 @@ RectTransform:
   m_LocalScale: {x: 0, y: 0, z: 0}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 5181384660195389625}
   - {fileID: 6833649656114864165}
   - {fileID: 7038610014541436823}
   - {fileID: 5783850476951939530}
@@ -1618,29 +1677,6 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
---- !u!114 &3772620053886350901
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5406122567533382223}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3772620d53ff4650b89563f2162b1cdf, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
-  panelSize: {x: 256, y: 192}
-  panelMargin: {x: 16, y: 16}
-  panelPadding: 4
-  panelBackgroundColor: {r: 0.027, g: 0.043, b: 0.063, a: 0.9}
-  cameraEulerAngles: {x: 35.264, y: 45, z: 0}
-  framingPadding: 1.05
-  cullingMask:
-    serializedVersion: 2
-    m_Bits: 3031
-  cameraBackgroundColor: {r: 0.027, g: 0.043, b: 0.063, a: 1}
-  textureWidth: 512
 --- !u!114 &6660572087860162430
 MonoBehaviour:
   m_ObjectHideFlags: 0
