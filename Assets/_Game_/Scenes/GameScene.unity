@@ -271,6 +271,10 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1640563602597091851, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
+      propertyPath: cellSize
+      value: 2.5
+      objectReference: {fileID: 0}
     - target: {fileID: 2856407218528173990, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
       propertyPath: enemySpreadHP
       value: 21
@@ -414,6 +418,18 @@ PrefabInstance:
     - target: {fileID: 6826313310778340037, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6971183484183924486, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
+      propertyPath: m_CellSize.x
+      value: 2.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6971183484183924486, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
+      propertyPath: m_CellSize.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6971183484183924486, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
+      propertyPath: m_CellSize.z
+      value: 2.5
       objectReference: {fileID: 0}
     - target: {fileID: 7138105096927598453, guid: c78a54a135ba7194fb51451948575f9c, type: 3}
       propertyPath: m_LocalPosition.x

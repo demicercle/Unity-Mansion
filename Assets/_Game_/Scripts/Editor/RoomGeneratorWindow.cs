@@ -27,6 +27,7 @@ public class RoomGeneratorWindow : EditorWindow
 		public float doorDetectionRadius = 1.5f;
 	}
 
+	private Vector2 scrollPosition;
 	private LevelGrid levelGrid;
 	private string roomName = "Room";
 	private Vector2Int originCell = Vector2Int.zero;
@@ -95,6 +96,7 @@ public class RoomGeneratorWindow : EditorWindow
 
 	private void OnGUI()
 	{
+		scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition);
 		levelGrid = (LevelGrid)EditorGUILayout.ObjectField("Level Grid", levelGrid, typeof(LevelGrid), true);
 		if (!levelGrid) levelGrid = Utils.FindFirstObject<LevelGrid>();
 		if (!levelGrid)
@@ -122,7 +124,9 @@ public class RoomGeneratorWindow : EditorWindow
 		if (EditorGUI.EndChangeCheck()) SavePrefs();
 
 		parentTransform = (Transform)EditorGUILayout.ObjectField("Parent (optional)", parentTransform, typeof(Transform), true);
-
+		
+		EditorGUILayout.EndScrollView();
+		
 		EditorGUILayout.Space();
 		using (new EditorGUI.DisabledScope(!floorPrefab || !wallPrefab))
 		{
