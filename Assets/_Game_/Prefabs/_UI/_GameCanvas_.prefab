@@ -1634,7 +1634,7 @@ MonoBehaviour:
   panelMargin: {x: 16, y: 16}
   panelPadding: 4
   panelBackgroundColor: {r: 0.027, g: 0.043, b: 0.063, a: 0.9}
-  cameraEulerAngles: {x: 35.264, y: 45, z: 0}
+  cameraEulerAngles: {x: 90, y: 0, z: 0}
   framingPadding: 1.05
   cullingMask:
     serializedVersion: 2

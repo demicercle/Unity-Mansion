@@ -10,7 +10,7 @@ public class Minimap : MonoBehaviour
 	[SerializeField] private Color panelBackgroundColor = new Color(0.027f, 0.043f, 0.063f, 0.9f);
 
 	[Header("Camera")]
-	[SerializeField] private Vector3 cameraEulerAngles = new Vector3(35.264f, 45f, 0f);
+	[SerializeField] private Vector3 cameraEulerAngles = new Vector3(90f, 0f, 0f);
 	[SerializeField] [Min(1f)] private float framingPadding = 1.05f;
 	[SerializeField] private LayerMask cullingMask;
 	[SerializeField] private Color cameraBackgroundColor = new Color(0.027f, 0.043f, 0.063f, 1f);
