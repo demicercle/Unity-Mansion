@@ -1462,6 +1462,7 @@ GameObject:
   - component: {fileID: 4742009770716821865}
   - component: {fileID: 2941795032772678768}
   - component: {fileID: 6660572087860162430}
+  - component: {fileID: 3772620053886350901}
   m_Layer: 5
   m_Name: _GameCanvas_
   m_TagString: Untagged
@@ -1617,6 +1618,29 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+--- !u!114 &3772620053886350901
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5406122567533382223}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3772620d53ff4650b89563f2162b1cdf, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  panelSize: {x: 256, y: 192}
+  panelMargin: {x: 16, y: 16}
+  panelPadding: 4
+  panelBackgroundColor: {r: 0.027, g: 0.043, b: 0.063, a: 0.9}
+  cameraEulerAngles: {x: 35.264, y: 45, z: 0}
+  framingPadding: 1.05
+  cullingMask:
+    serializedVersion: 2
+    m_Bits: 3031
+  cameraBackgroundColor: {r: 0.027, g: 0.043, b: 0.063, a: 1}
+  textureWidth: 512
 --- !u!114 &6660572087860162430
 MonoBehaviour:
   m_ObjectHideFlags: 0
